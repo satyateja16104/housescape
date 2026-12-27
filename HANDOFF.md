@@ -12,7 +12,10 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - Budget covers interiors and furniture; not appliances, flooring or civil work.
 - Spending as close to ₹0 as possible: free hosting, prepaid AI credit with a hard stop.
 - Any Indian city: one base price list and a city factor.
-- No designer listings, sponsorship or photo-quality rendering. Floor-plan upload is optional and last.
+- No designer listings, sponsorship or photo-quality rendering.
+- **Floor-plan upload is required**, built last (step 6). Users pick a sample home until then.
+- **AI provider: start with the Gemini free tier, and keep it swappable** (see "Next").
+- The app will be hosted publicly, so a local Ollama model is for development only.
 - Realistic look with warm colours matters to the user.
 
 ## Status
@@ -86,11 +89,14 @@ For Claude's browser pane, the server is named `housescape` in `Satya/.claude/la
 ## Next: step 2, the design agent
 
 1. Backend in `housescape/backend`: FastAPI, one endpoint that takes a brief, budget and city.
-2. AI turns the brief into structured needs and picks catalogue items. It never sets prices or coordinates.
-3. OR-Tools places the items; code checks overlaps, door, 700 mm walkways and budget.
-4. Failed checks go back to the AI, at most 3 tries.
-5. Finished when 5 test briefs pass.
+2. One small provider module, chosen by `AI_PROVIDER` and `AI_MODEL` in `backend/.env`. Build only the Gemini one now; the rest of the code must not import a provider SDK directly. Later candidates: Ollama Cloud (open models), Claude Haiku. Check current free-tier models and limits before choosing a model.
+3. AI turns the brief into structured needs and picks catalogue items. It never sets prices or coordinates.
+4. OR-Tools places the items; code checks overlaps, door, 700 mm walkways and budget.
+5. Failed checks go back to the AI, at most 3 tries.
+6. Finished when 5 test briefs pass.
 
-**Needed from the user first:** an AI provider and API key (kept in `backend/.env`, never committed), and Python. Only the Windows Store shortcut for Python was found on this PC, so it probably needs installing. Ask first, giving the size.
+Free-tier content may be used by Google to improve its products, so send no names, emails or addresses. Handle rate-limit errors with a clear message.
+
+**Needed from the user first:** a Gemini API key from Google AI Studio, which the user pastes into `backend/.env` themselves (never committed, never in chat), and Python. Only the Windows Store shortcut for Python was found on this PC, so it probably needs installing. Ask first, giving the size.
 
 **Decide early:** the catalogue and rules are in TypeScript, but the backend needs them too. Simplest option: move the catalogue and room data to shared JSON files that both sides read.

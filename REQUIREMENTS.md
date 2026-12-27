@@ -29,7 +29,7 @@ A deployed resume project for **full-stack roles with AI**.
 | Background jobs with live progress | Email or phone notifications |
 | Login, saved versions, share link | Mobile editing, native app |
 | Tests, evaluation, deployment | Microservices, Redis, vector database |
-| **Optional, last:** plan upload | Hand-drawn plans, homes with more than one floor |
+| Floor-plan upload with user correction (built last) | Hand-drawn plans, homes with more than one floor |
 
 ## 4. User journey
 
@@ -43,7 +43,7 @@ A deployed resume project for **full-stack roles with AI**.
 
 ## 5. Requirements
 
-All are needed for the finished project unless marked optional.
+All are needed for the finished project.
 
 ### Design agent
 
@@ -97,7 +97,7 @@ All are needed for the finished project unless marked optional.
 | AC-4 | Share a view-only link, and turn it off |
 | AC-5 | Limit AI designs per user per day |
 
-### Floor-plan upload (optional, last)
+### Floor-plan upload (required, built last)
 
 | ID | Requirement |
 |---|---|
@@ -105,6 +105,9 @@ All are needed for the finished project unless marked optional.
 | FP-2 | Suggest walls, doors, windows and room names |
 | FP-3 | User corrects the plan and sets the scale from one known size |
 | FP-4 | No design is made until the user confirms the plan |
+| FP-5 | The confirmed plan opens as a 3D home and works with the design agent, editor and chat |
+
+**Done when:** a clear, printed 2BHK plan that the app has not seen before becomes a correct 3D home after user corrections.
 
 ## 6. Design rules checked by code
 
@@ -160,7 +163,7 @@ Run it again after any prompt or model change. Publish the results in the README
 | Placement | OR-Tools |
 | Database and login | PostgreSQL and login through Supabase |
 | Progress updates | Server-Sent Events |
-| AI | Hosted API with structured outputs; start with the cheapest suitable model |
+| AI | Hosted API with structured outputs. **Start with the Gemini free tier.** The provider and model are chosen by settings, so they can be swapped without changing the design code |
 | Hosting | Cloudflare Pages and Render, free plans |
 | Testing | pytest, Playwright, GitHub Actions |
 
@@ -177,8 +180,9 @@ Proposed; none has been tested.
 | Full design | Under 60 seconds |
 | 3D speed | At least 30 frames per second on this laptop |
 | Rule checks | At least 90% of possible briefs pass all rules |
-| AI cost | About $0.01 per design, to be measured |
-| AI spending | Prepaid credit with automatic top-up off |
+| AI cost | ₹0 on the free tier; about $0.01 per design on a paid model, to be measured |
+| AI spending | Stay in the free tier; if a paid model is needed, prepaid credit with automatic top-up off |
+| Privacy | Google may use free-tier content to improve its products. Send no names, emails or addresses, and tell users before they upload a plan |
 | Reliability | If the AI is down, saved homes and manual editing still work |
 
 **Known limit:** the free backend sleeps when idle and takes about a minute to wake. Sample homes load without it, and the README has a demo video.
@@ -192,9 +196,9 @@ Proposed; none has been tested.
 | 3 | Whole flat and chat editing | Sections 5 and 6 work on the 2BHK |
 | 4 | Login, versions, sharing, background jobs | A design survives refresh and can be shared |
 | 5 | 20-brief evaluation, tests, deployment, demo video | A stranger can use the live link |
-| 6 | Optional: plan upload | One new, clear plan works after correction |
+| 6 | Floor-plan upload | One new, clear plan works after correction |
 
-Steps 1 and 2 carry the most risk, so they come first. The project is complete after step 5.
+Steps 1 and 2 carry the most risk, so they come first. The project is complete after step 6, but can already be shown on a resume after step 5.
 
 ## 12. Main risks
 
@@ -202,7 +206,8 @@ Steps 1 and 2 carry the most risk, so they come first. The project is complete a
 |---|---|
 | Layouts are valid but look odd | Add simple style rules, such as sofa facing TV and bed against a wall |
 | 3D looks basic | Get one room looking good in step 1 before adding more |
-| Too much work | Cut the optional step first, then sharing |
+| Too much work | Cut sharing first, then saved versions. Keep plan upload |
+| The free AI tier is too limited or changes | Swap the provider in settings; compare models with the 20 test briefs |
 | Prices are wrong | Record source and date; label as estimates |
 
 ## 13. Decisions
@@ -212,5 +217,7 @@ Steps 1 and 2 carry the most risk, so they come first. The project is complete a
 | What the budget covers | Decided: interiors and furniture |
 | Spending | Decided: as close to ₹0 as possible |
 | Designer listings | Out of this project (was planned for Release 2) |
+| Floor-plan upload | Decided: required, built last |
+| AI provider | Decided: Gemini free tier first, swappable |
 | City for prices | Decided: any Indian city, using a base price and a city factor (section 7) |
 | Project name | Housescape, "Visualize your home" |
