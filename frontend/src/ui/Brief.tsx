@@ -47,9 +47,10 @@ export function Brief() {
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <textarea id="brief" aria-label="What you need" rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="A cosy room for two, with a sofa, a TV unit and a place to read" />
-        <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Designing, up to a minute…' : 'Design it'}</button>
+        <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Designing…' : 'Design it'}</button>
       </form>
       <div aria-live="polite">
+        {busy && <p className="note">Usually a few seconds. It can take a few minutes when the backup AI on this computer has to help.</p>}
         {error && <p className="issue">{error}</p>}
         {answer && <>
           {/* the AI may praise a design that failed the checks */}

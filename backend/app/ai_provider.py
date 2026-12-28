@@ -1,29 +1,33 @@
 """The only file that knows about AI providers. AI_PROVIDER and AI_MODEL in backend/.env choose one.
+AI_FALLBACK_PROVIDER and AI_FALLBACK_MODEL choose another for when the first is at its limit or busy.
 To add a provider, write a function like _gemini and list it in PROVIDERS."""
 import logging
 import os
 from pathlib import Path
 
+import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
-
 log = logging.getLogger(__name__)
 
 TIMEOUT = 40  # seconds per attempt
 ATTEMPTS = 2  # the SDK would otherwise retry 4 times without saying so
+LOCAL_TIMEOUT = 600  # a local model on a laptop CPU is slow
+LOCAL_CONTEXT = 8192  # tokens for the prompt and the answer; more needs more memory
 
 
 class AIError(Exception):
     """A failure with a message that can be shown to the user, and the HTTP status to send."""
 
-    def __init__(self, message: str, status: int = 502):
+    def __init__(self, message: str, status: int = 502, use_fallback: bool = False):
         super().__init__(message)
         self.status = status
+        self.use_fallback = use_fallback  # another provider may still be able to answer
 
 
-def _gemini(system: str, prompt: str, schema: dict) -> str:
+def _gemini(model: str, system: str, prompt: str, schema: dict) -> str:
     from google import genai
 
     key = os.getenv("GEMINI_API_KEY")
@@ -32,7 +36,7 @@ def _gemini(system: str, prompt: str, schema: dict) -> str:
     client = genai.Client(api_key=key, http_options={"timeout": TIMEOUT * 1000, "retry_options": {"attempts": ATTEMPTS}})
     try:
         answer = client.interactions.create(
-            model=os.getenv("AI_MODEL") or "gemini-3.5-flash-lite",
+            model=model,
             system_instruction=system,
             input=prompt,
             response_format={"type": "text", "mime_type": "application/json", "schema": schema},
@@ -47,29 +51,66 @@ def _gemini(system: str, prompt: str, schema: dict) -> str:
 
 def _explain(status: int | None, text: str) -> AIError:
     if "Timeout" in text:
-        return AIError("The AI took too long to answer. Try again.", 504)
+        return AIError("The AI took too long to answer. Try again.", 504, use_fallback=True)
     if status == 429 and "per day" in text:
-        return AIError("The free AI limit for today is used up. Try again tomorrow; you can still edit the room yourself.", 429)
+        return AIError("The free AI limit for today is used up. Try again tomorrow; you can still edit the room yourself.", 429, use_fallback=True)
     if status == 429:
-        return AIError("Too many AI requests at once. Wait a minute and try again.", 429)
+        return AIError("Too many AI requests at once. Wait a minute and try again.", 429, use_fallback=True)
     if status in (401, 403) or "API_KEY_INVALID" in text:
         return AIError("The AI provider did not accept the API key.", 503)
     if status == 404:
         return AIError("The AI model in AI_MODEL was not found.", 503)
     if status == 503:
-        return AIError("The AI service is busy right now. Try again in a few minutes.", 503)
+        return AIError("The AI service is busy right now. Try again in a few minutes.", 503, use_fallback=True)
     return AIError("The AI service had a problem. Try again.", 502)
 
 
-PROVIDERS = {"gemini": _gemini}
+def _ollama(model: str, system: str, prompt: str, schema: dict) -> str:
+    """A model on this computer. For development: a free web host is too small to run one."""
+    url = os.getenv("OLLAMA_URL") or "http://127.0.0.1:11434"
+    body = {
+        "model": model,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "format": schema,
+        "think": False,
+        "stream": False,
+        "options": {"num_ctx": LOCAL_CONTEXT, "temperature": 0},
+    }
+    try:
+        r = httpx.post(f"{url}/api/chat", json=body, timeout=LOCAL_TIMEOUT)
+        r.raise_for_status()
+        return r.json()["message"]["content"]
+    except httpx.HTTPStatusError as e:
+        log.warning("Ollama request failed: %s", e.response.text)
+        raise AIError(f"The local AI could not answer. Check that Ollama has the model {model}.", 503) from e
+    except httpx.HTTPError as e:
+        log.warning("Ollama request failed: %s", e)
+        raise AIError("The local AI is not running. Start Ollama and try again.", 503) from e
+
+
+PROVIDERS = {"gemini": _gemini, "ollama": _ollama}
+
+
+def _ask(provider: str, model: str, system: str, prompt: str, schema: dict) -> str:
+    if provider not in PROVIDERS:
+        raise AIError(f"The AI provider must be one of: {', '.join(PROVIDERS)}.", 503)
+    return PROVIDERS[provider](model, system, prompt, schema)
 
 
 def generate[T: BaseModel](system: str, prompt: str, schema: type[T]) -> T:
     """Ask the chosen AI for an answer in the shape of `schema`."""
-    provider = PROVIDERS.get(os.getenv("AI_PROVIDER") or "gemini")
-    if not provider:
-        raise AIError(f"AI_PROVIDER must be one of: {', '.join(PROVIDERS)}.", 503)
-    text = provider(system, prompt, schema.model_json_schema())
+    question = (system, prompt, schema.model_json_schema())
+    try:
+        text = _ask(os.getenv("AI_PROVIDER") or "gemini", os.getenv("AI_MODEL") or "gemini-3.5-flash-lite", *question)
+    except AIError as e:
+        provider, model = os.getenv("AI_FALLBACK_PROVIDER"), os.getenv("AI_FALLBACK_MODEL")
+        if not (e.use_fallback and provider and model):
+            raise
+        log.warning("Using %s instead", model)
+        try:
+            text = _ask(provider, model, *question)
+        except AIError as second:
+            raise AIError(f"{e} The backup did not work either: {second}", e.status) from second
     try:
         return schema.model_validate_json(text)
     except ValidationError as e:
