@@ -1,27 +1,18 @@
-"""Catalogue, room and prices, from the same JSON files as the frontend."""
+"""Catalogue and prices, from the same JSON file as the frontend."""
 import json
 import math
-from pathlib import Path
 
-SHARED = Path(__file__).resolve().parents[2] / "shared"
+from .flat import Room
+from .shared_files import SHARED
+
 _cat = json.loads((SHARED / "catalogue.json").read_text(encoding="utf-8"))
-_room = json.loads((SHARED / "room.json").read_text(encoding="utf-8"))
 
 ITEMS: dict[str, dict] = _cat["items"]
 LEVELS = [level["id"] for level in _cat["levels"]]
 WALL_COLORS = _cat["wallColors"]
 FLOORS = [floor["id"] for floor in _cat["floors"]]
-ROOM = _room["room"]
-WALLS = _room["walls"]
-KEEP_CLEAR = _room["keepClear"]
-WALKWAY = _room["walkway"]
-SOLVER_WALKWAY = _room["solverWalkway"]
 
 _FACTORS = {city.lower(): factor for city, factor in _cat["cityFactors"].items()}
-_WALL_AREA = sum(
-    (w["to"] - w["from"]) * ROOM["h"] - sum((o["to"] - o["from"]) * (o["head"] - o["sill"]) for o in w["openings"])
-    for w in WALLS
-)
 
 
 def _round(n: float) -> int:  # like Math.round, so both sides show the same total
@@ -37,12 +28,12 @@ def item_price(type_: str, level: str, city: str) -> int:
     return _round(item["price"][level] * (city_factor(city) if item.get("madeToOrder") else 1))
 
 
-def paint_price(city: str) -> int:
-    return _round(_WALL_AREA * 10.7639 * _cat["paintPerSqft"] * city_factor(city) / 100) * 100
+def paint_price(room: Room, city: str) -> int:
+    return _round(room.wall_area * 10.7639 * _cat["paintPerSqft"] * city_factor(city) / 100) * 100
 
 
-def total_price(items: list[dict], city: str) -> int:
-    return paint_price(city) + sum(item_price(i["type"], i["level"], city) for i in items)
+def total_price(room: Room, items: list[dict], city: str) -> int:
+    return paint_price(room, city) + sum(item_price(i["type"], i["level"], city) for i in items)
 
 
 def inr(n: int) -> str:

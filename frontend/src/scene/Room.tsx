@@ -2,26 +2,29 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { FloorId } from '../data/catalogue'
-import { MAIN_DOOR, ROOM, WALLS, type Opening, type Wall } from '../data/room'
+import { HEIGHT as H, LIVING, WALL as T, wallLength, type Opening, type Side } from '../data/flat'
 import { Box } from './Furniture'
 import { boxGeometry, floorMaterial, outsideMaterial } from './materials'
 
-const { w: W, d: D, h: H, wall: T } = ROOM
+const { w: W, d: D } = LIVING
+const SIDES: Side[] = ['N', 'W', 'E', 'S']
+const MAIN_DOOR = LIVING.openings.find((o) => o.type === 'door' && !o.leadsTo)!
 const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 
 // Each wall is built along x with its room face at z = 0 and its thickness
 // towards -z, then turned into place.
-const PLACE: Record<Wall['side'], { position: [number, number, number]; rotation: number; normal: [number, number] }> = {
+const PLACE: Record<Side, { position: [number, number, number]; rotation: number; normal: [number, number] }> = {
   N: { position: [0, 0, 0], rotation: 0, normal: [0, -1] },
   S: { position: [0, 0, D], rotation: Math.PI, normal: [0, 1] },
   W: { position: [0, 0, 0], rotation: Math.PI / 2, normal: [-1, 0] },
   E: { position: [W, 0, 0], rotation: -Math.PI / 2, normal: [1, 0] },
 }
 // Plan position along the wall -> local x after the turn.
-const along = (side: Wall['side'], v: number) => (side === 'N' || side === 'E' ? v : -v)
+const along = (side: Side, v: number) => (side === 'N' || side === 'E' ? v : -v)
 
-function pieces({ from, to, openings, side }: Wall) {
-  const a = side === 'N' ? from - T : from, b = side === 'N' ? to + T : to
+/** The solid parts of a wall around its openings, as [from, to, bottom, top]. */
+function pieces(side: Side, length: number, openings: Opening[]) {
+  const a = side === 'N' ? -T : 0, b = side === 'N' ? length + T : length
   const out: [number, number, number, number][] = []
   let c = a
   for (const o of openings) {
@@ -31,13 +34,14 @@ function pieces({ from, to, openings, side }: Wall) {
     c = o.to
   }
   out.push([c, b, 0, H])
-  return out
+  return out.filter(([from, to, bottom, top]) => to > from && top > bottom)
 }
 
-function WallMesh({ wall, color, walking }: { wall: Wall; color: string; walking: boolean }) {
+function WallMesh({ side, color, walking }: { side: Side; color: string; walking: boolean }) {
   const visible = useRef<THREE.Group>(null)
-  const { position, rotation, normal } = PLACE[wall.side]
-  const parts = useMemo(() => pieces(wall), [wall])
+  const { position, rotation, normal } = PLACE[side]
+  const openings = LIVING.openings.filter((o) => o.side === side)
+  const parts = pieces(side, wallLength(LIVING, side), openings)
   const paint = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.92 }), [color])
 
   // Hide the walls between the camera and the room. Their shadows stay.
@@ -49,7 +53,7 @@ function WallMesh({ wall, color, walking }: { wall: Wall; color: string; walking
 
   const mesh = ([a, b, y0, y1]: number[], i: number, m: THREE.Material, shadow: boolean) => (
     <mesh key={i} geometry={boxGeometry(b - a, y1 - y0, T)} material={m} castShadow={shadow} receiveShadow={!shadow}
-      position={[along(wall.side, (a + b) / 2), (y0 + y1) / 2, -T / 2]} />
+      position={[along(side, (a + b) / 2), (y0 + y1) / 2, -T / 2]} />
   )
   return (
     <group position={position} rotation-y={rotation}>
@@ -57,10 +61,10 @@ function WallMesh({ wall, color, walking }: { wall: Wall; color: string; walking
       <group ref={visible}>
         {parts.map((p, i) => mesh(p, i, paint, false))}
         {parts.filter((p) => p[2] === 0).map(([a, b], i) => (
-          <Box key={i} size={[b - a, 0.08, 0.014]} at={[along(wall.side, (a + b) / 2), 0, 0.007]} color="#f7f3ea" castShadow={false} />
+          <Box key={i} size={[b - a, 0.08, 0.014]} at={[along(side, (a + b) / 2), 0, 0.007]} color="#f7f3ea" castShadow={false} />
         ))}
-        {wall.openings.map((o, i) => (
-          <group key={i} position={[along(wall.side, (o.from + o.to) / 2), 0, -T / 2]}>
+        {openings.filter((o) => o.type !== 'gap').map((o, i) => (
+          <group key={i} position={[along(side, (o.from + o.to) / 2), 0, -T / 2]}>
             {o.type === 'window' ? <Window o={o} walking={walking} /> : <Door o={o} />}
           </group>
         ))}
@@ -111,7 +115,7 @@ export function Room({ wall, floor, walking }: { wall: string; floor: FloorId; w
   return (
     <>
       <mesh geometry={boxGeometry(W + T * 2, 0.1, D + T * 2)} material={floorMaterial(floor)} position={[W / 2, -0.05, D / 2]} receiveShadow />
-      {WALLS.map((w) => <WallMesh key={w.side} wall={w} color={wall} walking={walking} />)}
+      {SIDES.map((side) => <WallMesh key={side} side={side} color={wall} walking={walking} />)}
       {/* The rest of the flat, seen through the open corner while walking. */}
       <group visible={walking}>
         <mesh geometry={boxGeometry(8, 0.1, 6)} material={floorMaterial(floor)} position={[0, -0.055, D + 2]} receiveShadow />

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { CATALOGUE, WALL_COLORS, type FloorId, type ItemType, type Level } from './data/catalogue'
+import { LIVING, windowSpot } from './data/flat'
 import { findSpot, placeInRoom } from './lib/layout'
 
 export interface Item { id: string; type: ItemType; level: Level; color: string; x: number; z: number; rot: number }
@@ -22,7 +23,7 @@ export const STARTER: Design = {
     make('rug', 1.65, 2.1, 90),
     make('lamp', 0.25, 0.6, 0),
     make('plant', 3.7, 0.35, 0),
-    { ...make('curtains', 0, 0, 0), ...CATALOGUE.curtains.fixed },
+    { ...make('curtains', 0, 0, 0), ...windowSpot(LIVING, CATALOGUE.curtains.size) },
   ],
 }
 
@@ -69,7 +70,7 @@ export const useStore = create<State>()(
       }),
       update: (id, patch) => get().edit((d) => patchItem(d, id, patch)),
       add: (type) => {
-        const spot = findSpot(type, get().design.items), id = crypto.randomUUID()
+        const spot = findSpot(LIVING, type, get().design.items), id = crypto.randomUUID()
         get().edit((d) => ({ ...d, items: [...d.items, { id, type, level: 'comfort', color: CATALOGUE[type].colors[0], ...spot }] }))
         set({ selected: id })
       },
@@ -79,17 +80,17 @@ export const useStore = create<State>()(
       },
       rotate: (id, by) => {
         const item = get().design.items.find((i) => i.id === id)
-        if (!item || CATALOGUE[item.type].fixed) return
+        if (!item || CATALOGUE[item.type].atWindow) return
         const rot = (((item.rot + by) % 360) + 360) % 360
-        get().update(id, { rot, ...placeInRoom({ ...item, rot }, item.x, item.z, 0) })
+        get().update(id, { rot, ...placeInRoom(LIVING, { ...item, rot }, item.x, item.z, 0) })
       },
 
       // A whole drag is a single undo step.
       startDrag: (id) => { beforeDrag = get().design; set({ selected: id, dragging: true }) },
       dragTo: (x, z) => set((s) => {
         const item = s.design.items.find((i) => i.id === s.selected)
-        if (!s.dragging || !item || CATALOGUE[item.type].fixed) return s
-        return { design: patchItem(s.design, item.id, placeInRoom(item, x, z)) }
+        if (!s.dragging || !item || CATALOGUE[item.type].atWindow) return s
+        return { design: patchItem(s.design, item.id, placeInRoom(LIVING, item, x, z)) }
       }),
       endDrag: () => set((s) => {
         if (!s.dragging) return s

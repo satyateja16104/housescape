@@ -12,6 +12,7 @@ from app.ai_provider import AIError
 from app.catalogue import inr, total_price
 from app.design_agent import design
 from app.design_checks import check_design
+from app.flat import LIVING
 
 BRIEFS = Path(__file__).with_name("test_briefs.json")
 
@@ -25,12 +26,12 @@ def run_brief(b: dict) -> tuple[bool, str]:
         return False, f"FAIL {b['name']}: {e} ({time.time() - start:.0f} s)"
     items = r["design"]["items"]
     if b["possible"]:
-        wrong = check_design(items, b["must"], b["budget"], b["city"], b.get("avoid", []))
+        wrong = check_design(LIVING, items, b["must"], b["budget"], b["city"], b.get("avoid", []))
     else:  # passes when the app says that it cannot be done
         wrong = [] if not r["ok"] and r["note"] else ["Did not say that the budget is too small"]
     counts = Counter((i["type"], i["level"]) for i in items)
     lines = [
-        f"{'FAIL' if wrong else 'PASS'} {b['name']}: {inr(total_price(items, b['city']))} of {inr(b['budget'])}, "
+        f"{'FAIL' if wrong else 'PASS'} {b['name']}: {inr(total_price(LIVING, items, b['city']))} of {inr(b['budget'])}, "
         f"{r['attempts']} tries, {time.time() - start:.0f} s",
         ", ".join(f"{n} {type_} ({level})" for (type_, level), n in counts.items()),
         r["summary"],

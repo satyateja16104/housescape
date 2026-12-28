@@ -4,7 +4,8 @@ from collections import Counter
 
 import numpy as np
 
-from .catalogue import ITEMS, KEEP_CLEAR, ROOM, WALKWAY, inr, total_price
+from .catalogue import ITEMS, inr, total_price
+from .flat import WALKWAY, Room
 
 TOUCH = 0.01  # items may touch, or overlap by less than 1 cm
 CELL = 0.025  # walkway grid, metres
@@ -32,18 +33,16 @@ def overlaps(a: np.ndarray, b: np.ndarray) -> bool:
     return True
 
 
-def layout_issues(items: list[dict]) -> dict[str, list[str]]:
+def layout_issues(room: Room, items: list[dict]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     solid = [(i, corners(i)) for i in items if not ITEMS[i["type"]].get("flat")]
     name = lambda i: ITEMS[i["type"]]["name"].lower()
     for n, (item, c) in enumerate(solid):
-        if (c < -TOUCH).any() or (c > np.array([ROOM["w"], ROOM["d"]]) + TOUCH).any():
+        if (c < -TOUCH).any() or (c > np.array([room.w, room.d]) + TOUCH).any():
             out.setdefault(item["id"], []).append("Outside the room")
-        for k in KEEP_CLEAR:
-            r = k["rect"]
-            quad = np.array([[r["x0"], r["z0"]], [r["x1"], r["z0"]], [r["x1"], r["z1"]], [r["x0"], r["z1"]]])
-            if overlaps(c, quad):
-                out.setdefault(item["id"], []).append(k["label"])
+        for e in room.entries:
+            if overlaps(c, np.array([[e.x0, e.z0], [e.x1, e.z0], [e.x1, e.z1], [e.x0, e.z1]])):
+                out.setdefault(item["id"], []).append(e.label)
         for other, oc in solid[n + 1:]:
             if overlaps(c, oc):
                 out.setdefault(item["id"], []).append(f"Overlaps the {name(other)}")
@@ -51,14 +50,13 @@ def layout_issues(items: list[dict]) -> dict[str, list[str]]:
     return out
 
 
-def walkway_issues(items: list[dict]) -> tuple[list[str], bool]:
-    """Items that cannot be reached from the main door by a WALKWAY-wide path, and whether
-    such a path leads through to the dining area."""
+def walkway_issues(room: Room, items: list[dict]) -> tuple[list[str], list[str]]:
+    """Items, and names of entries, that a WALKWAY-wide path from the room's first entry does not reach."""
     r = WALKWAY / 2 - 1e-6
-    x = np.arange(round(ROOM["w"] / CELL) + 1) * CELL
-    z = np.arange(round(ROOM["d"] / CELL) + 1) * CELL
+    x = np.arange(round(room.w / CELL) + 1) * CELL
+    z = np.arange(round(room.d / CELL) + 1) * CELL
     gx, gz = np.meshgrid(x, z)
-    free = (gx >= r) & (gz >= r) & (gx <= ROOM["w"] - r) & (gz <= ROOM["d"] - r)
+    free = (gx >= r) & (gz >= r) & (gx <= room.w - r) & (gz <= room.d - r)
     near = {}
     for i in items:
         c = ITEMS[i["type"]]
@@ -71,12 +69,9 @@ def walkway_issues(items: list[dict]) -> tuple[list[str], bool]:
         free &= np.hypot(side, np.maximum(0, abs(v) - d)) >= r
         if c.get("reach"):
             near[i["id"]] = (v > d) & (np.hypot(side, v - d) <= REACH)
-    door, dining = (
-        (round((k["rect"]["z0"] + k["rect"]["z1"]) / 2 / CELL), round((k["rect"]["x0"] + k["rect"]["x1"]) / 2 / CELL))
-        for k in KEEP_CLEAR
-    )
+    middles = [(int((e.z0 + e.z1) / 2 / CELL + 0.5), int((e.x0 + e.x1) / 2 / CELL + 0.5)) for e in room.entries]
     walk = np.zeros_like(free)
-    walk[door] = free[door]
+    walk[middles[0]] = free[middles[0]]
     count = 0
     while count != (count := int(walk.sum())):  # spread to neighbours until nothing changes
         grown = walk.copy()
@@ -85,22 +80,26 @@ def walkway_issues(items: list[dict]) -> tuple[list[str], bool]:
         grown[:, 1:] |= walk[:, :-1]
         grown[:, :-1] |= walk[:, 1:]
         walk = grown & free
-    return [id_ for id_, zone in near.items() if not (zone & walk).any()], bool(walk[dining])
+    return (
+        [id_ for id_, zone in near.items() if not (zone & walk).any()],
+        [e.name for e, middle in zip(room.entries, middles) if not walk[middle]],
+    )
 
 
-def check_design(items: list[dict], must_have: list[str], budget: int, city: str, avoid: list[str] = ()) -> list[str]:
+def check_design(
+    room: Room, items: list[dict], must_have: list[str], budget: int, city: str, avoid: list[str] = ()
+) -> list[str]:
     """Every broken rule in plain words. An empty list means the design passes."""
     names = {i["id"]: ITEMS[i["type"]]["name"] for i in items}
-    problems = [f"{names[id_]}: {text}" for id_, texts in layout_issues(items).items() for text in texts]
-    unreachable, way_through = walkway_issues(items)
+    problems = [f"{names[id_]}: {text}" for id_, texts in layout_issues(room, items).items() for text in texts]
+    unreachable, blocked = walkway_issues(room, items)
     mm = round(WALKWAY * 1000)
     problems += [f"{names[id_]}: no {mm} mm walkway to its front" for id_ in unreachable]
-    if not way_through:
-        problems.append(f"The way from the main door to the dining area is narrower than {mm} mm")
+    problems += [f"The way to the {name} is narrower than {mm} mm" for name in blocked]
     missing = Counter(must_have) - Counter(i["type"] for i in items)
     problems += [f"Missing must-have: {ITEMS[t]['name']}" + (f" x{n}" if n > 1 else "") for t, n in missing.items()]
     problems += [f"Not wanted: {ITEMS[t]['name']}" for t in avoid if any(i["type"] == t for i in items)]
-    total = total_price(items, city)
+    total = total_price(room, items, city)
     if total > budget:
         problems.append(f"Costs {inr(total)}, which is {inr(total - budget)} over the budget")
     return problems

@@ -1,37 +1,62 @@
 [
   {
     "name": "starter layout",
+    "room": "living",
     "items": [["sofa", 0.425, 2.05, 90], ["armchair", 1.9, 0.65, 0], ["coffeeTable", 1.6, 2.15, 90], ["tvUnit", 3.8, 1.5, -90], ["bookshelf", 2.35, 4.25, 180], ["rug", 1.65, 2.1, 90], ["lamp", 0.25, 0.6, 0], ["plant", 3.7, 0.35, 0], ["curtains", 1.9, 0.08, 0]],
-    "issues": {}, "unreachable": [], "wayThrough": true
+    "issues": {}, "unreachable": [], "blocked": []
   },
   {
     "name": "overlap, but not with the rug",
+    "room": "living",
     "items": [["sofa", 1.5, 1.5, 0], ["coffeeTable", 1.5, 1.8, 0], ["rug", 1.5, 1.5, 0]],
-    "issues": { "sofa": ["Overlaps the coffee table"], "coffeeTable": ["Overlaps the 3-seat sofa"] }, "unreachable": [], "wayThrough": true
+    "issues": { "sofa": ["Overlaps the coffee table"], "coffeeTable": ["Overlaps the 3-seat sofa"] }, "unreachable": [], "blocked": []
   },
   {
     "name": "blocks the door",
+    "room": "living",
     "items": [["plant", 3.4, 3.1, 0]],
-    "issues": { "plant": ["Blocks the main door"] }, "unreachable": [], "wayThrough": false
+    "issues": { "plant": ["Blocks the main door"] }, "unreachable": [], "blocked": ["main door", "dining area"]
   },
   {
     "name": "outside the room",
+    "room": "living",
     "items": [["lamp", 0.1, 1.0, 0]],
-    "issues": { "lamp": ["Outside the room"] }, "unreachable": [], "wayThrough": true
+    "issues": { "lamp": ["Outside the room"] }, "unreachable": [], "blocked": []
   },
   {
     "name": "sofa and TV unit in a line across the room",
+    "room": "living",
     "items": [["sofa", 2.3, 3.35, 90], ["tvUnit", 2.3, 1.35, 90]],
-    "issues": {}, "unreachable": [], "wayThrough": false
+    "issues": {}, "unreachable": [], "blocked": ["dining area"]
   },
   {
     "name": "bookshelf that faces the wall",
+    "room": "living",
     "items": [["bookshelf", 0.6, 0.15, 180]],
-    "issues": {}, "unreachable": ["bookshelf"], "wayThrough": true
+    "issues": {}, "unreachable": ["bookshelf"], "blocked": []
   },
   {
     "name": "armchair boxed in behind the sofa",
+    "room": "living",
     "items": [["armchair", 0.4, 0.4, 0], ["sofa", 1.05, 1.5, 0]],
-    "issues": {}, "unreachable": ["armchair"], "wayThrough": true
+    "issues": {}, "unreachable": ["armchair"], "blocked": []
+  },
+  {
+    "name": "dining area with a plant at the bathroom door",
+    "room": "dining",
+    "items": [["bookshelf", 2.6, 0.15, 0], ["plant", 3.2, 2.2, 0]],
+    "issues": { "plant": ["Blocks the way to the common bathroom"] }, "unreachable": [], "blocked": ["common bathroom"]
+  },
+  {
+    "name": "sofa across the dining area",
+    "room": "dining",
+    "items": [["sofa", 2.39, 1.1, 90]],
+    "issues": {}, "unreachable": ["sofa"], "blocked": ["common bathroom"]
+  },
+  {
+    "name": "bedroom with curtains on the left wall",
+    "room": "bedroom1",
+    "items": [["curtains", 0.08, 1.8, 90], ["armchair", 0.6, 3.5, 90], ["bookshelf", 1.0, 0.15, 0]],
+    "issues": {}, "unreachable": [], "blocked": []
   }
 ]

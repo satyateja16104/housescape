@@ -24,7 +24,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 |---|---|
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done: 5 of 5 test briefs pass |
-| 3. Whole flat and chat editing | **Next** |
+| 3. Whole flat and chat editing | In progress: part 1 of 6 built |
 | 4 to 6 | Not started |
 
 ### What works
@@ -37,7 +37,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - The design is saved in the browser (localStorage).
 
 ### Checked
-- 24 frontend tests and 40 backend tests pass; the production build passes.
+- 28 frontend tests and 72 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over. No console errors.
 
 ### Not checked, or open
@@ -51,7 +51,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 
 | File | Purpose |
 |---|---|
-| `data/room.ts`, `data/catalogue.ts` | Types for the JSON in `housescape/shared`, which the backend reads too |
+| `data/flat.ts`, `data/catalogue.ts` | The JSON in `housescape/shared`, which the backend reads too, with types and values worked out from it |
 | `lib/cost.ts` | City factor and totals |
 | `lib/layout.ts` | Overlap, fit and 700 mm walkway checks, snapping, finding a free spot |
 | `store.ts` | Design state, undo history, drag (Zustand) |
@@ -67,12 +67,14 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `app/design_agent.py` | Prompt, answer format, and the propose, place, check, fix loop (3 tries) |
 | `app/placement_solver.py` | OR-Tools placement, with style rules such as sofa facing TV |
 | `app/design_checks.py` | The rules in REQUIREMENTS.md, section 6 |
-| `app/catalogue.py` | Shared JSON and prices |
+| `app/flat.py` | Rooms, doors, and the floor to keep clear in front of them |
+| `app/catalogue.py` | Items and prices |
+| `app/shared_files.py` | Path of the shared JSON |
 | `app/main.py` | `POST /api/design` with brief, budget, city |
 | `run_test_briefs.py`, `test_briefs.json` | The 5 test briefs, run against the real AI |
 | `tests/` | Tests with a scripted AI; no key needed |
 
-The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
+Rules, solver and cost take a room as their first argument; the app and the agent still pass only the living room. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
 
 **Conventions:** metres; x runs right and z runs down the plan; an item's back faces -z at rotation 0; the design is plain data, and both the 3D view and the cost are calculated from it. Furniture models and textures are drawn in code, so there are no asset licences to track.
 
@@ -112,7 +114,32 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 
 ## Next: step 3, whole flat and chat editing
 
-See REQUIREMENTS.md, sections 5 and 11. Invent the sizes of the other rooms. The solver, checks and prompt handle one room today.
+Finished when Rs 8 lakh and Rs 18 lakh give clearly different designs for the same flat, both within budget and passing every rule, and when chat edits show the changes and the cost difference before the user accepts.
+
+The flat is invented, about 7.5 x 9.4 m, in `shared/flat.json`: living room, dining area, kitchen, two bedrooms, two bathrooms. Bathrooms are shown but not furnished.
+
+One pull request per part:
+
+| # | Build | Done when | State |
+|---|---|---|---|
+| 1 | Flat data; rules, solver and cost work on any room | Living room behaves as before; every empty room passes the walkway check | Built |
+| 2 | Whole flat in 3D: walk between rooms, pick a room, edit inside it | You can walk from the main door to every room; speed measured | **Next** |
+| 3 | About 8 new items: double and single bed, bedside table, wardrobe, desk with chair, dining set, kitchen units, shoe cabinet | Each has 3 looks and fits its room | |
+| 4 | Design agent for the whole flat | 5 flat briefs pass, including Rs 8 lakh and Rs 18 lakh | |
+| 5 | Chat editing | 5 test requests pass, including "1 lakh cheaper, but keep the sofa" | |
+| 6 | Rerun everything, update these notes | All tests and briefs pass | |
+
+Decisions:
+- Each item belongs to one room, with positions measured from that room's corner.
+- One AI request per design, not one per room. Rooms are solved separately; only failures go back to the AI.
+- Chat: the AI returns a list of changes (add, remove, swap, level, colour), never positions. Untouched furniture stays where it is. Code checks "keep the sofa" and "1 lakh cheaper". An accepted change is one undo step.
+- Not in this step: moving furniture by chat, chat that remembers earlier messages, real prices, false ceiling.
+
+For part 2:
+- Measure the speed before adding models (target 30 fps). If it is slow, draw only nearby rooms or remove `N8AO`.
+- `Scene.tsx`, `Room.tsx`, `store.ts` and `Panel.tsx` use `LIVING`. Items, wall colour and floor need a room.
+- `Room.tsx` draws a made-up space behind the dining gap; the real dining area replaces it.
+- The kitchen window wall is too short for the curtains, so do not offer them there.
 
 ## Notes from step 2
 
@@ -135,5 +162,5 @@ How it works, and choices made:
 - The solver may leave items out, must-haves last. What had no room goes back to the AI.
 - If the must-haves cost too much even at Basic, the loop stops and says the least amount needed.
 - The city is not sent to the AI, only the prices for it. Requests use `store=False`.
-- `solverWalkway` in `room.json` is a hand-set strip that the solver keeps empty. Step 3 needs one per room, or a general method.
+- The solver keeps an L-shaped path empty from a room's first entry to each other entry, and picks the L itself. `design_checks.py` still has the last word.
 - There is no limit per user yet (AC-5, step 4). Do not host the endpoint publicly before that.
