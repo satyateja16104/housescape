@@ -2,7 +2,7 @@
 import json
 import math
 
-from .flat import Room
+from .flat import FURNISHED, Room
 from .shared_files import SHARED
 
 _cat = json.loads((SHARED / "catalogue.json").read_text(encoding="utf-8"))
@@ -32,8 +32,13 @@ def paint_price(room: Room, city: str) -> int:
     return _round(room.wall_area * 10.7639 * _cat["paintPerSqft"] * city_factor(city) / 100) * 100
 
 
-def total_price(room: Room, items: list[dict], city: str) -> int:
+def room_price(room: Room, items: list[dict], city: str) -> int:
+    """What one room costs, given the items in that room."""
     return paint_price(room, city) + sum(item_price(i["type"], i["level"], city) for i in items)
+
+
+def flat_price(items: list[dict], city: str) -> int:
+    return sum(room_price(r, [i for i in items if i["room"] == r.id], city) for r in FURNISHED)
 
 
 def inr(n: int) -> str:

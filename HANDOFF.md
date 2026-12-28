@@ -23,8 +23,8 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | Step (see REQUIREMENTS.md, section 11) | State |
 |---|---|
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
-| 2. Design agent and checks for that room | Done: 5 of 5 test briefs pass |
-| 3. Whole flat and chat editing | In progress: parts 1 to 3 of 6 built |
+| 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
+| 3. Whole flat and chat editing | In progress: parts 1 to 4 of 6 built |
 | 4 to 6 | Not started |
 
 ### What works
@@ -37,7 +37,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - The design is saved in the browser (localStorage).
 
 ### Checked
-- 34 frontend tests and 97 backend tests pass; the production build passes.
+- 34 frontend tests and 108 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over. No console errors.
 
 ### Not checked, or open
@@ -70,17 +70,17 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | File | Purpose |
 |---|---|
 | `app/ai_provider.py` | The only file that uses a provider SDK. `AI_PROVIDER` and `AI_MODEL` choose |
-| `app/design_agent.py` | Prompt, answer format, and the propose, place, check, fix loop (3 tries) |
+| `app/design_agent.py` | Prompt, answer format per room, and the propose, place, check, fix loop (3 tries) for the whole flat |
 | `app/placement_solver.py` | OR-Tools placement, with style rules such as sofa facing TV |
 | `app/design_checks.py` | The rules in REQUIREMENTS.md, section 6 |
 | `app/flat.py` | Rooms, doors, and the floor to keep clear in front of them |
 | `app/catalogue.py` | Items and prices |
 | `app/shared_files.py` | Path of the shared JSON |
 | `app/main.py` | `POST /api/design` with brief, budget, city |
-| `run_test_briefs.py`, `test_briefs.json` | The 5 test briefs, run against the real AI |
+| `run_test_briefs.py`, `test_briefs.json` | The 5 flat briefs, run against the real AI |
 | `tests/` | Tests with a scripted AI; no key needed |
 
-Rules, solver and cost take a room as their first argument. The agent still designs only the living room. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
+Rules and solver take a room as their first argument; the budget is checked for the whole flat. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
 
 **Conventions:** metres; x runs right and z runs down the plan; an item's back faces -z at rotation 0; the design is plain data, and both the 3D view and the cost are calculated from it. Furniture models and textures are drawn in code, so there are no asset licences to track.
 
@@ -131,8 +131,8 @@ One pull request per part:
 | 1 | Flat data; rules, solver and cost work on any room | Living room behaves as before; every empty room passes the walkway check | Built |
 | 2 | Whole flat in 3D: walk between rooms, pick a room, edit inside it | You can walk from the main door to every room; speed measured | Built |
 | 3 | About 8 new items: double and single bed, bedside table, wardrobe, desk with chair, dining set, kitchen units, shoe cabinet | Each has 3 looks and fits its room | Built, 9 items |
-| 4 | Design agent for the whole flat | 5 flat briefs pass, including Rs 8 lakh and Rs 18 lakh | **Next** |
-| 5 | Chat editing | 5 test requests pass, including "1 lakh cheaper, but keep the sofa" | |
+| 4 | Design agent for the whole flat | 5 flat briefs pass, including Rs 8 lakh and Rs 18 lakh | Built |
+| 5 | Chat editing | 5 test requests pass, including "1 lakh cheaper, but keep the sofa" | **Next** |
 | 6 | Rerun everything, update these notes | All tests and briefs pass | |
 
 Decisions:
@@ -141,11 +141,22 @@ Decisions:
 - Chat: the AI returns a list of changes (add, remove, swap, level, colour), never positions. Untouched furniture stays where it is. Code checks "keep the sofa" and "1 lakh cheaper". An accepted change is one undo step.
 - Not in this step: moving furniture by chat, chat that remembers earlier messages, real prices, false ceiling.
 
-For part 4:
-- `design_agent.py` uses `LIVING` and offers the AI only living room items (`CHOICES`). `ui/Brief.tsx` replaces only the living room.
-- `rooms` in `catalogue.json` says which kinds of room an item suits. The panel follows it; the agent must too.
-- The starter flat costs about Rs 3.9 lakh in Basic, 7.4 in Comfort and 15.1 in Premium, so Rs 8 lakh and Rs 18 lakh leave room for different designs.
-- One room takes the solver up to 1 second here.
+Notes from part 4, 28 December 2026, `gemini-3.5-flash-lite`:
+
+| Flat brief | Budget | Design cost |
+|---|---|---|
+| Couple with a child | Rs 8 lakh | Rs 6.1 lakh, mostly Comfort |
+| The same brief | Rs 18 lakh | Rs 13.1 lakh, all Premium |
+| As cheap as possible | Rs 3 lakh | Rs 2.5 lakh, all Basic |
+| Readers, no TV | Rs 10 lakh | Rs 6.2 lakh |
+| Impossible | Rs 1.5 lakh | Says it needs at least Rs 3.2 lakh |
+
+- All 5 passed on the first try. The Rs 3 lakh brief needed a rerun because Google returned error 503.
+- A design takes 5 to 10 s, or about 40 s when Google is busy. Placing all five rooms takes under 1 s; an overfull living room took 9 s.
+- One answer covers every room. Later tries ask only for the rooms that failed, or for all of them when the flat is over budget.
+- Left to choose, the AI stayed at Comfort even with Rs 18 lakh. `_suggested_level` works out the best level that typical rooms can afford, and the prompt passes it on.
+- When a room is too full, the solver keeps must-haves first, then larger furniture.
+- A brief always replaces every room. Changing one room only is for part 5 (chat).
 
 ## Notes from step 2
 
@@ -160,7 +171,7 @@ Test briefs, one run each on 27 December 2026:
 - `gemini-helium` spends more of the budget and writes better summaries, but its free limit is **20 requests a day**. The daily limit of the default model is not known; see AI Studio.
 - Google's free models are sometimes overloaded (error 503). The SDK retried 4 times by default, which used up the quota and caused the 194 s; `ATTEMPTS` now caps it at 2.
 - The AI's summary can be wrong (it called an over-budget design "within your budget"), so the app hides it when a design fails the checks.
-- All 5 briefs passed on the first try, so the fix loop has only been tested with a scripted AI.
+- All 5 briefs passed on the first try, so the fix loop has hardly been tested with the real AI.
 
 How it works, and choices made:
 - OR-Tools 9.15 crashed on this PC with Visual C++ runtime 14.29. Updating the Microsoft Visual C++ Redistributable x64 to 14.52 fixed it. If it crashes on another Windows PC, check that first.

@@ -9,12 +9,23 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app.ai_provider import AIError
-from app.catalogue import inr, total_price
+from app.catalogue import flat_price, inr
 from app.design_agent import design
-from app.design_checks import check_design
-from app.flat import LIVING
+from app.design_checks import check_budget, check_room
+from app.flat import FURNISHED
 
 BRIEFS = Path(__file__).with_name("test_briefs.json")
+
+
+def broken_rules(b: dict, items: list[dict]) -> list[str]:
+    wrong = check_budget(items, b["budget"], b["city"])
+    for room in FURNISHED:
+        here = [i for i in items if i["room"] == room.id]
+        problems = check_room(room, here, b["must"].get(room.id, []), b.get("avoid", []))
+        wrong += [f"{room.name}: {text}" for text in problems or ([] if here else ["Empty"])]
+    if flat_price(items, b["city"]) <= b.get("moreThan", 0):  # a large budget should show
+        wrong.append(f"Costs no more than {inr(b['moreThan'])}")
+    return wrong
 
 
 def run_brief(b: dict) -> tuple[bool, str]:
@@ -26,17 +37,18 @@ def run_brief(b: dict) -> tuple[bool, str]:
         return False, f"FAIL {b['name']}: {e} ({time.time() - start:.0f} s)"
     items = r["design"]["items"]
     if b["possible"]:
-        wrong = check_design(LIVING, items, b["must"], b["budget"], b["city"], b.get("avoid", []))
+        wrong = broken_rules(b, items)
     else:  # passes when the app says that it cannot be done
         wrong = [] if not r["ok"] and r["note"] else ["Did not say that the budget is too small"]
-    counts = Counter((i["type"], i["level"]) for i in items)
     lines = [
-        f"{'FAIL' if wrong else 'PASS'} {b['name']}: {inr(total_price(LIVING, items, b['city']))} of {inr(b['budget'])}, "
+        f"{'FAIL' if wrong else 'PASS'} {b['name']}: {inr(flat_price(items, b['city']))} of {inr(b['budget'])}, "
         f"{r['attempts']} tries, {time.time() - start:.0f} s",
-        ", ".join(f"{n} {type_} ({level})" for (type_, level), n in counts.items()),
-        r["summary"],
-        *(f"! {line}" for line in [*wrong, r["note"]] if line),
     ]
+    for room in FURNISHED:
+        counts = Counter((i["type"], i["level"]) for i in items if i["room"] == room.id)
+        lines.append(f"{room.name}: {', '.join(f'{n} {type_} ({level})' for (type_, level), n in counts.items())}")
+        lines.append(f"  {r['summaries'][room.id]}")
+    lines += [f"! {line}" for line in [*wrong, r["note"], *(f"No room for {name}" for name in r["left_out"])] if line]
     return not wrong, "\n     ".join(lines)
 
 

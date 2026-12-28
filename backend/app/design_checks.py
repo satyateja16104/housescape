@@ -4,7 +4,7 @@ from collections import Counter
 
 import numpy as np
 
-from .catalogue import ITEMS, inr, total_price
+from .catalogue import ITEMS, flat_price, inr
 from .flat import WALKWAY, Room
 
 TOUCH = 0.01  # items may touch, or overlap by less than 1 cm
@@ -86,10 +86,8 @@ def walkway_issues(room: Room, items: list[dict]) -> tuple[list[str], list[str]]
     )
 
 
-def check_design(
-    room: Room, items: list[dict], must_have: list[str], budget: int, city: str, avoid: list[str] = ()
-) -> list[str]:
-    """Every broken rule in plain words. An empty list means the design passes."""
+def check_room(room: Room, items: list[dict], must_have: list[str], avoid: list[str] = ()) -> list[str]:
+    """Every rule that the furniture of one room breaks, in plain words."""
     names = {i["id"]: ITEMS[i["type"]]["name"] for i in items}
     problems = [f"{names[id_]}: {text}" for id_, texts in layout_issues(room, items).items() for text in texts]
     unreachable, blocked = walkway_issues(room, items)
@@ -98,8 +96,10 @@ def check_design(
     problems += [f"The way to the {name} is narrower than {mm} mm" for name in blocked]
     missing = Counter(must_have) - Counter(i["type"] for i in items)
     problems += [f"Missing must-have: {ITEMS[t]['name']}" + (f" x{n}" if n > 1 else "") for t, n in missing.items()]
-    problems += [f"Not wanted: {ITEMS[t]['name']}" for t in avoid if any(i["type"] == t for i in items)]
-    total = total_price(room, items, city)
-    if total > budget:
-        problems.append(f"Costs {inr(total)}, which is {inr(total - budget)} over the budget")
-    return problems
+    return problems + [f"Not wanted: {ITEMS[t]['name']}" for t in avoid if any(i["type"] == t for i in items)]
+
+
+def check_budget(items: list[dict], budget: int, city: str) -> list[str]:
+    """The budget is for the whole flat."""
+    total = flat_price(items, city)
+    return [f"Costs {inr(total)}, which is {inr(total - budget)} over the budget"] if total > budget else []

@@ -1,7 +1,27 @@
 [
-  { "name": "easy", "brief": "A warm, cosy living room for a couple. We need a sofa, a TV unit and a coffee table, and we like plants.", "budget": 250000, "city": "Hyderabad", "must": ["sofa", "tvUnit", "coffeeTable", "plant"], "possible": true },
-  { "name": "tight budget", "brief": "First flat and very little money. Just a sofa, a TV unit and curtains, as cheap as possible.", "budget": 90000, "city": "Pune", "must": ["sofa", "tvUnit", "curtains"], "possible": true },
-  { "name": "reading, no TV", "brief": "We don't watch television, so no TV unit please. A reading room with two armchairs, a bookshelf, a floor lamp and a rug.", "budget": 180000, "city": "Chennai", "must": ["armchair", "armchair", "bookshelf", "lamp", "rug"], "avoid": ["tvUnit"], "possible": true },
-  { "name": "large budget", "brief": "An elegant, premium living room for hosting friends: sofa, armchair, coffee table, TV unit, rug, curtains and good lighting.", "budget": 500000, "city": "Mumbai", "must": ["sofa", "armchair", "coffeeTable", "tvUnit", "rug", "curtains", "lamp"], "possible": true },
-  { "name": "impossible budget", "brief": "I want a sofa, a TV unit, a bookshelf and an armchair.", "budget": 50000, "city": "Delhi", "must": ["sofa", "tvUnit", "bookshelf", "armchair"], "possible": false }
+  {
+    "name": "Rs 8 lakh", "budget": 800000, "city": "Hyderabad", "possible": true,
+    "brief": "A warm home for a couple with a child. A sofa, a TV unit and a coffee table in the living room, a dining table, and a kitchen counter with storage. A double bed and a wardrobe in our bedroom, and a single bed and a study desk in the second bedroom for our daughter.",
+    "must": { "living": ["sofa", "tvUnit", "coffeeTable"], "dining": ["diningSet"], "kitchen": ["kitchenCounter", "kitchenStorage"], "bedroom1": ["doubleBed", "wardrobe"], "bedroom2": ["singleBed", "desk"] }
+  },
+  {
+    "name": "Rs 18 lakh, same brief", "budget": 1800000, "moreThan": 800000, "city": "Hyderabad", "possible": true,
+    "brief": "A warm home for a couple with a child. A sofa, a TV unit and a coffee table in the living room, a dining table, and a kitchen counter with storage. A double bed and a wardrobe in our bedroom, and a single bed and a study desk in the second bedroom for our daughter.",
+    "must": { "living": ["sofa", "tvUnit", "coffeeTable"], "dining": ["diningSet"], "kitchen": ["kitchenCounter", "kitchenStorage"], "bedroom1": ["doubleBed", "wardrobe"], "bedroom2": ["singleBed", "desk"] }
+  },
+  {
+    "name": "tight budget", "budget": 300000, "city": "Pune", "possible": true,
+    "brief": "First flat and very little money, so as cheap as possible. We need a sofa, a dining table, a kitchen counter, and a double bed and a wardrobe in the main bedroom.",
+    "must": { "living": ["sofa"], "dining": ["diningSet"], "kitchen": ["kitchenCounter"], "bedroom1": ["doubleBed", "wardrobe"] }
+  },
+  {
+    "name": "readers, no TV", "budget": 1000000, "city": "Chennai", "possible": true,
+    "brief": "We don't watch television, so no TV unit anywhere please. The living room is for reading: two armchairs, a bookshelf, a floor lamp and a rug. I work from home, so the second bedroom needs a study desk.",
+    "must": { "living": ["armchair", "armchair", "bookshelf", "lamp", "rug"], "bedroom2": ["desk"] },
+    "avoid": ["tvUnit"]
+  },
+  {
+    "name": "impossible budget", "budget": 150000, "city": "Delhi", "possible": false,
+    "brief": "I want a sofa and a TV unit in the living room, a kitchen counter with a storage wall, and a wardrobe in both bedrooms."
+  }
 ]

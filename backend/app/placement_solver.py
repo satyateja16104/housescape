@@ -107,6 +107,12 @@ def _path(m, a: Entry, b: Entry) -> list[_Box]:
     return strips
 
 
+def _worth(i: _Item, must: set[str]) -> int:
+    """Must-haves come first, then large furniture: a dining set is worth more than a plant and a lamp."""
+    w, d, _ = ITEMS[i.type]["size"]
+    return 10_000_000 if i.id in must else 100_000 + round(200_000 * w * d)
+
+
 def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: dict | None):
     m = cp_model.CpModel()
     width, depth = mm(room.w), mm(room.d)
@@ -119,7 +125,7 @@ def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: 
     group = table or sofa  # what armchairs gather round
     for i in items:
         i.backed |= i.type == "armchair" and not group
-    cost = [(-1_000_000 if i.id in must else -100_000) * i.on for i in items]  # placing items matters most
+    cost = [-_worth(i, must) * i.on for i in items]  # placing items matters most
 
     yes = m.new_constant(1)
     way_in, *others = room.entries
