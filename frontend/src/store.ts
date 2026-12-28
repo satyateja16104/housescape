@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { useShallow } from 'zustand/react/shallow'
-import { CATALOGUE, WALL_COLORS, type FloorId, type ItemType, type Level } from './data/catalogue'
-import { FURNISHED, LIVING, roomById } from './data/flat'
-import { STARTER_ITEMS } from './data/starterDesign'
+import { CATALOGUE, type FloorId, type ItemType, type Level } from './data/catalogue'
+import { LIVING, roomById } from './data/flat'
+import { STARTER } from './data/starterDesign'
 import { findSpot, placeInRoom } from './lib/layout'
 
 /** x and z are measured from the corner of the item's room. */
@@ -11,13 +11,6 @@ export interface Item { id: string; room: string; type: ItemType; level: Level; 
 export interface Finish { wall: string; floor: FloorId }
 export interface Design { items: Item[]; finishes: Record<string, Finish> }
 export type View = 'flat' | 'room' | 'walk'
-
-export const STARTER: Design = {
-  finishes: Object.fromEntries(FURNISHED.map((r) => [r.id, { wall: WALL_COLORS[0], floor: r.kind === 'kitchen' ? 'marble' : 'oak' }])),
-  items: STARTER_ITEMS.map(([room, type, color, x, z, rot], n) => ({
-    id: `starter-${n}`, room, type, level: 'comfort', color: CATALOGUE[type].colors[color], x, z, rot,
-  })),
-}
 
 interface State {
   design: Design

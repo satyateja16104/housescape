@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { CATALOGUE, ITEM_TYPES } from './data/catalogue'
 import { entries, FURNISHED, LIVING, roomById, ROOMS, windowSpot } from './data/flat'
 import { cityFactor, inr, flatPrice, itemPrice, paintPrice, roomPrice } from './lib/cost'
+import { findChanges } from './lib/changes'
 import { canStand, roomAt } from './lib/walking'
 import { corners, findIssues, findSpot, findWalkwayIssues, placeInRoom } from './lib/layout'
-import { itemsIn, STARTER, useStore, type Item } from './store'
+import { STARTER } from './data/starterDesign'
+import { itemsIn, useStore, type Item } from './store'
 
 const item = (type: Item['type'], x: number, z: number, rot = 0, id: string = type): Item =>
   ({ id, room: 'living', type, level: 'comfort', color: '#fff', x, z, rot })
@@ -120,6 +122,32 @@ describe('store', () => {
   it('clears redo after a new edit', () => {
     s().rotate(starter('sofa'), 90); s().undo(); s().rotate(starter('sofa'), 15)
     expect(s().future).toHaveLength(0)
+  })
+})
+
+describe('changes', () => {
+  const find = (type: Item['type']) => STARTER.items.find((i) => i.type === type)!
+  it('finds nothing in the same design', () => expect(findChanges(STARTER, STARTER, 'Pune')).toEqual([]))
+  it('describes every kind of change, and the costs add up', () => {
+    const sofa = find('sofa'), shelf = find('bookshelf'), plant = find('plant')
+    const after = {
+      items: [
+        ...STARTER.items.filter((i) => i !== plant).map((i): Item => (
+          i === sofa ? { ...i, level: 'premium', color: '#c9a15a' } : i === shelf ? { ...i, type: 'shoeCabinet', level: 'basic' } : i)),
+        { ...item('lamp', 1, 1), id: 'new', room: 'bedroom2' },
+      ],
+      finishes: { ...STARTER.finishes, living: { wall: '#c9cfbd', floor: 'walnut' as const } },
+    }
+    const changes = findChanges(STARTER, after, 'Pune')
+    expect(changes.map((c) => [c.room, c.text, c.cost])).toEqual([
+      ['Living room', '3-seat sofa: Comfort → Premium, new colour', 55000],
+      ['Living room', 'Bookshelf, Comfort → Shoe cabinet, Basic', -9000],
+      ['Living room', 'Remove: Potted plant, Comfort', -2000],
+      ['Living room', 'New wall colour', 0],
+      ['Living room', 'Floor: Walnut', 0],
+      ['Second bedroom', 'Add: Floor lamp, Comfort', 5000],
+    ])
+    expect(changes.reduce((sum, c) => sum + c.cost, 0)).toBe(flatPrice(after.items, 'Pune') - flatPrice(STARTER.items, 'Pune'))
   })
 })
 

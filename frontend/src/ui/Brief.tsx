@@ -1,19 +1,9 @@
 import { useState } from 'react'
 import { FURNISHED } from '../data/flat'
+import { post } from '../lib/api'
 import { useStore, type Design } from '../store'
 
 interface Answer { ok: boolean; design: Design; summaries: Record<string, string>; problems: string[]; left_out: string[]; note: string | null; needs: { not_available: string[] } }
-
-async function askForDesign(brief: string, budget: number, city: string): Promise<Answer> {
-  const res = await fetch('/api/design', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ brief, budget, city }),
-  }).catch(() => null)
-  const body = await res?.json().catch(() => null)
-  if (res?.ok && body) return body
-  throw new Error(typeof body?.detail === 'string' ? body.detail : 'The design service is not running. You can still edit the rooms yourself.')
-}
 
 export function Brief() {
   const [text, setText] = useState(''), [busy, setBusy] = useState(false)
@@ -23,7 +13,7 @@ export function Brief() {
     const { budget, city, edit, select, set } = useStore.getState()
     setBusy(true); setError(''); setAnswer(null)
     try {
-      const a = await askForDesign(text.trim(), Math.round(budget), city)
+      const a = await post<Answer>('/api/design', { brief: text.trim(), budget: Math.round(budget), city })
       select(null)
       edit(() => a.design) // one undo step brings the old flat back
       set({ view: 'flat' })

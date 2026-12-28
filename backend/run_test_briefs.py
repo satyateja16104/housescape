@@ -52,11 +52,11 @@ def run_brief(b: dict) -> tuple[bool, str]:
     return not wrong, "\n     ".join(lines)
 
 
-def main() -> int:
+def run_all(run, cases: list) -> int:
+    """Run the cases at the same time and print the reports. Returns the exit code."""
     sys.stdout.reconfigure(encoding="utf-8")
-    briefs = json.loads(BRIEFS.read_text(encoding="utf-8"))
-    with ThreadPoolExecutor(len(briefs)) as pool:
-        results = list(pool.map(run_brief, briefs))
+    with ThreadPoolExecutor(len(cases)) as pool:
+        results = list(pool.map(run, cases))
     for _, report in results:
         print(report)
     passed = sum(ok for ok, _ in results)
@@ -65,4 +65,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_all(run_brief, json.loads(BRIEFS.read_text(encoding="utf-8"))))
