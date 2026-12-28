@@ -25,7 +25,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
 | 3. Whole flat and chat editing | Done: 5 of 5 flat briefs and 5 of 5 chat requests pass |
-| 4. Login, versions, sharing, background jobs | **Next** |
+| 4. Login, versions, sharing, background jobs | **Next**: planned in 6 parts, waiting for the Supabase setup |
 | 5 and 6 | Not started |
 
 ### What works
@@ -127,12 +127,64 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 
 ## Next: step 4, login, versions, sharing and background jobs
 
-Finished when a design survives a refresh and can be shared. The requirements are JB-1 to JB-4 and AC-1 to AC-5 in `REQUIREMENTS.md`; the database and login are planned on Supabase.
+Planned on 28 December 2026; nothing is built. Finished when a design survives a refresh and can be shared. It covers JB-1 to JB-4 and AC-1 to AC-5 in `REQUIREMENTS.md`.
 
-- The user has to create the Supabase project and any Google login keys, and put the keys in the `.env` files. Never commit them.
-- Today the design is only in the browser's localStorage, and `/api/design` and `/api/edit` answer in one request without login. Neither has a limit per user (AC-5): do not host them publicly before that.
-- A design takes 5 to 40 s, and longer with retries, which is why it becomes a background job with live progress.
-- The design is plain data (`Design` in `frontend/src/store.ts`), so a saved version can be that JSON with budget and city.
+Before part 1 the user has to follow `SUPABASE_SETUP.md` (about 30 minutes, free).
+
+One pull request per part:
+
+| # | Build | Done when | State |
+|---|---|---|---|
+| 1 | Tables, login button, login check in the backend (AC-1) | You can log in with Google and out again. The backend refuses a missing, expired or forged token | |
+| 2 | Projects and saved versions (AC-2, AC-3) | Save, reopen on another browser, restore as one undo step. A test shows that one user cannot read or change another's project | |
+| 3 | Briefs and chat edits as background jobs, with a daily limit (JB-1, JB-4, AC-5) | A job finishes with the browser closed. A failed job can be tried again. The request over the limit is refused with a clear message | |
+| 4 | Live progress (JB-2, JB-3) | The steps show as they happen, and a refresh in the middle shows the current step and then the result | |
+| 5 | View-only link (AC-4) | A stranger can open the link without login, cannot edit, and loses nothing of their own design. The link stops working when it is turned off | |
+| 6 | Rerun everything, update these notes | All tests, briefs and chat requests pass | |
+
+If time runs short, cut part 5 first, then part 2 (`REQUIREMENTS.md`, section 12).
+
+### Decisions
+
+- **The browser uses Supabase only to log in.** All data goes through FastAPI, so there is one place that checks who owns what. Supabase's own Data API is turned off, and row level security is on without policies as a second lock.
+- **Supabase and Render both in Singapore.** Render has no region in India, and neither can be moved later.
+- **Automatic tests use a second free Supabase project**, because this laptop has no Docker or PostgreSQL. They empty its tables, so they refuse to run when both addresses are the same.
+- **The backend checks the login token itself**, with the public keys that Supabase publishes. It needs no Supabase secret key, only the database address.
+- **Looking around, editing by hand and the starter flat need no login and no backend.** Login is needed for AI and for saving. The unsaved design stays in localStorage as today.
+- **One `jobs` table for briefs and chat edits.** It also counts the daily limit, so there is no separate usage table. Limits: 10 AI requests per user per day and 100 for the whole app, both in `.env`. A job that failed because the AI was down does not count.
+- **The worker is a thread in the FastAPI service**, because the free host runs one service. Jobs that were running when the service stopped go back in the queue when it starts.
+- **Progress is sent as Server-Sent Events, read with `fetch`**, because the browser's `EventSource` cannot send the login token. The current step is also in the database, so a refresh can pick it up.
+- "Understanding" and "choosing" are one step on screen, since one AI request does both.
+- A finished brief is saved as a version by itself. Changes by hand and accepted chat edits are saved with a button.
+- A shared link shows the project's latest saved version. The address holds a long random code, and turning the link off deletes the code.
+- The catalogue, city factors and sample home stay in `shared/*.json`; they are the same for everyone. The `homes` table waits for plan upload (step 6).
+- Chat edits do not use the local backup AI, which failed that test. Briefs may.
+
+### Tables
+
+| Table | Columns |
+|---|---|
+| `projects` | id, user_id, name, home, share_code, created_at |
+| `versions` | id, project_id, design (JSON), budget, city, label, created_at |
+| `jobs` | id, user_id, project_id, kind (brief or edit), request (JSON), status (waiting, running, done, failed), step, result (JSON), error, tries, created_at, finished_at |
+
+Users are in Supabase's own `auth.users`. Deleting a user deletes the rest. The SQL goes in `backend/migrations/`, as numbered files.
+
+New packages: `psycopg[binary,pool]` and `PyJWT[crypto]` for the backend, `@supabase/supabase-js` for the frontend.
+
+### Limits of the free plans, checked on 28 December 2026
+
+| Limit | What it means here |
+|---|---|
+| Supabase pauses a free project after 1 week with little use | The live demo would lose login and saving. Step 5 needs a small daily request to the database. The app must still open without it |
+| Supabase's direct database address is IPv6 only on the free plan | Use the "Session pooler" address |
+| Supabase's built-in email sends 2 messages an hour, only to the project's own team | Email login needs an outside email service. See the open question |
+| Render's free service sleeps after 15 minutes and takes about a minute to wake | Show "waking up" in the login and AI parts; the 3D view does not wait |
+| Render's free service has 0.1 CPU and 512 MB, and can restart at any time | The backend used 135 MB, and placing a whole flat 0.7 s of CPU, so perhaps 7 s there. The solver's 3 s limit is wall time: make it a setting and check it in step 5 |
+
+### Open question for the user
+
+**Email login too, or Google only?** Suggested: Google only for now. It needs no email service, and AC-1 says "Google or email". Email can be added later without changing the tables.
 
 ## Step 3, whole flat and chat editing (done)
 
