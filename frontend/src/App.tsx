@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { LIVING } from './data/flat'
+import { roomById } from './data/flat'
 import { Scene } from './scene/Scene'
 import { useStore, type View } from './store'
 import { Panel } from './ui/Panel'
@@ -23,10 +23,16 @@ function useShortcuts() {
   }, [])
 }
 
-const VIEWS: { id: View; name: string }[] = [{ id: 'overview', name: 'From above' }, { id: 'walk', name: 'Walk inside' }]
+const HINTS: Record<View, string> = {
+  flat: 'Click a room to edit it. Drag the background to look around.',
+  room: 'Drag furniture to move it. Press R to turn it. Drag the background to look around.',
+  walk: 'Drag to look around. Use W A S D or the arrow keys to walk through the flat.',
+}
+const VIEWS: { id: View; name: string }[] = [{ id: 'flat', name: 'Whole flat' }, { id: 'room', name: 'One room' }, { id: 'walk', name: 'Walk inside' }]
 
 export default function App() {
   useShortcuts()
+  const room = useStore((s) => roomById(s.room))
   const view = useStore((s) => s.view), canUndo = useStore((s) => s.past.length > 0), canRedo = useStore((s) => s.future.length > 0)
   const { set, undo, redo, reset } = useStore.getState()
   return (
@@ -36,7 +42,7 @@ export default function App() {
         <header>
           <div className="title">
             <h1>Housescape</h1>
-            <p>{LIVING.name}, {Math.round(LIVING.w * 1000)} × {Math.round(LIVING.d * 1000)} mm</p>
+            <p>{room.name}, {Math.round(room.w * 1000)} × {Math.round(room.d * 1000)} mm</p>
           </div>
           <div className="segments" role="group" aria-label="View">
             {VIEWS.map((v) => <button key={v.id} aria-pressed={view === v.id} onClick={() => set({ view: v.id })}>{v.name}</button>)}
@@ -47,9 +53,7 @@ export default function App() {
             <button onClick={reset}>Start over</button>
           </div>
         </header>
-        <p className="hint">{view === 'walk'
-          ? 'Drag to look around. Use W A S D or the arrow keys to walk.'
-          : 'Drag furniture to move it. Press R to turn it. Drag the background to look around.'}</p>
+        <p className="hint">{HINTS[view]}</p>
       </main>
       <Panel />
     </div>

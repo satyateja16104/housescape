@@ -3,6 +3,7 @@ import { entries, WALKWAY, windowSpot, type RoomPlan, type Spot } from '../data/
 import type { Item } from '../store'
 
 type Placed = Pick<Item, 'type' | 'x' | 'z' | 'rot'>
+type PlacedWithId = Placed & Pick<Item, 'id'>
 type Point = [number, number]
 const RAD = Math.PI / 180
 const TOUCH = 0.01 // items may touch, or overlap by less than 1 cm
@@ -51,7 +52,7 @@ export function placeInRoom(room: RoomPlan, item: Placed, x: number, z: number, 
 }
 
 /** Problems per item id. Items without problems are left out. */
-export function findIssues(room: RoomPlan, items: Item[]): Record<string, string[]> {
+export function findIssues(room: RoomPlan, items: PlacedWithId[]): Record<string, string[]> {
   const clear = entries(room).map(({ label, x0, z0, x1, z1 }) => ({ label, quad: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as Point[] }))
   const out: Record<string, string[]> = {}
   const add = (id: string, text: string) => (out[id] ??= []).push(text)
@@ -69,7 +70,7 @@ export function findIssues(room: RoomPlan, items: Item[]): Record<string, string
 }
 
 /** First free spot for a new item: walls first, then the middle of the room. */
-export function findSpot(room: RoomPlan, type: Item['type'], items: Item[]): Spot {
+export function findSpot(room: RoomPlan, type: Item['type'], items: PlacedWithId[]): Spot {
   const atWindow = CATALOGUE[type].atWindow && windowSpot(room, CATALOGUE[type].size)
   if (atWindow) return atWindow
   for (const inset of [0, 0.5, 1, 1.5])
@@ -82,7 +83,7 @@ export function findSpot(room: RoomPlan, type: Item['type'], items: Item[]): Spo
         const x = sideways ? (rot === 90 ? hx + inset : room.w - hx - inset) : t
         const z = sideways ? t : rot === 0 ? hz + inset : room.d - hz - inset
         const at = placeInRoom(room, probe, x, z, 0)
-        if (!findIssues(room, [...items, { id: '?', level: 'basic', color: '', type, rot, ...at }])['?']) return { ...at, rot }
+        if (!findIssues(room, [...items, { id: '?', type, rot, ...at }])['?']) return { ...at, rot }
       }
     }
   return { x: room.w / 2, z: room.d / 2, rot: 0 }
@@ -95,7 +96,7 @@ const REACH = 0.6 // standing this close to the front of an item counts as reach
  * Which items and entries can a person who needs WALKWAY metres of width not get to from the room's first entry?
  * backend/app/design_checks.py has the same rule; shared/layout-cases.json tests both.
  */
-export function findWalkwayIssues(room: RoomPlan, items: Item[]): { unreachable: string[]; blocked: string[] } {
+export function findWalkwayIssues(room: RoomPlan, items: PlacedWithId[]): { unreachable: string[]; blocked: string[] } {
   const r = WALKWAY / 2 - 1e-6
   const boxes = items.filter((i) => !CATALOGUE[i.type].flat).map((i) => {
     const [w, d] = CATALOGUE[i.type].size

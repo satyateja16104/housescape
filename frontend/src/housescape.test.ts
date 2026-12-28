@@ -1,13 +1,14 @@
 import cases from '../../shared/layout-cases.json'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CATALOGUE, ITEM_TYPES } from './data/catalogue'
-import { LIVING, roomById, windowSpot } from './data/flat'
-import { cityFactor, inr, itemPrice, paintPrice, totalPrice } from './lib/cost'
+import { entries, FURNISHED, LIVING, roomById, ROOMS, windowSpot } from './data/flat'
+import { cityFactor, inr, flatPrice, itemPrice, paintPrice, roomPrice } from './lib/cost'
+import { canStand, roomAt } from './lib/walking'
 import { corners, findIssues, findSpot, findWalkwayIssues, placeInRoom } from './lib/layout'
 import { STARTER, useStore, type Item } from './store'
 
 const item = (type: Item['type'], x: number, z: number, rot = 0, id: string = type): Item =>
-  ({ id, type, level: 'comfort', color: '#fff', x, z, rot })
+  ({ id, room: 'living', type, level: 'comfort', color: '#fff', x, z, rot })
 const s = () => useStore.getState()
 
 describe('cost', () => {
@@ -21,8 +22,14 @@ describe('cost', () => {
     expect(cityFactor('Jaipur')).toEqual({ factor: 1, known: false })
   })
   it('totals items and paint', () => {
-    expect(totalPrice(LIVING, [], 'Pune')).toBe(paintPrice(LIVING, 'Pune'))
-    expect(totalPrice(LIVING, [item('sofa', 0, 0), item('rug', 0, 0)], 'Pune')).toBe(64000 + paintPrice(LIVING, 'Pune'))
+    expect(roomPrice(LIVING, [], 'Pune')).toBe(paintPrice(LIVING, 'Pune'))
+    expect(roomPrice(LIVING, [item('sofa', 0, 0), item('rug', 0, 0)], 'Pune')).toBe(64000 + paintPrice(LIVING, 'Pune'))
+  })
+  it('adds up the furnished rooms, and leaves out the bathrooms', () => {
+    const paint = FURNISHED.reduce((sum, r) => sum + paintPrice(r, 'Pune'), 0)
+    expect(FURNISHED).toHaveLength(5)
+    expect(flatPrice([], 'Pune')).toBe(paint)
+    expect(flatPrice([item('sofa', 0, 0), { ...item('rug', 0, 0), room: 'bedroom1' }], 'Pune')).toBe(64000 + paint)
   })
   it('formats in Indian style', () => expect(inr(1234567)).toBe('₹12,34,567'))
 })
@@ -87,22 +94,61 @@ describe('store', () => {
     s().redo(); expect(s().design.items).toHaveLength(STARTER.items.length + 1)
   })
   it('treats a drag as one undo step', () => {
-    s().startDrag('coffeeTable')
+    s().startDrag('living-coffeeTable')
     for (let i = 0; i < 20; i++) s().dragTo(1.5 + i / 50, 1.5)
     s().endDrag()
     expect(s().past).toHaveLength(1)
     s().undo(); expect(s().design).toBe(STARTER)
   })
   it('adds no undo step for a plain click', () => {
-    s().startDrag('sofa'); s().endDrag()
+    s().startDrag('living-sofa'); s().endDrag()
     expect(s().past).toHaveLength(0)
   })
   it('does not move fixed items', () => {
-    s().startDrag('curtains'); s().dragTo(2, 2); s().endDrag(); s().rotate('curtains', 90)
+    s().startDrag('living-curtains'); s().dragTo(2, 2); s().endDrag(); s().rotate('living-curtains', 90)
     expect(s().design).toBe(STARTER)
   })
   it('clears redo after a new edit', () => {
-    s().rotate('sofa', 90); s().undo(); s().rotate('sofa', 15)
+    s().rotate('living-sofa', 90); s().undo(); s().rotate('living-sofa', 15)
     expect(s().future).toHaveLength(0)
   })
+})
+
+describe('walking', () => {
+  // Small steps in every direction from the main door, the way the walk view moves.
+  const reach = (items: Item[]) => {
+    const step = 0.1, [door] = entries(LIVING), rooms = new Set<string>(), seen = new Set<string>()
+    const todo: [number, number][] = [[LIVING.x + (door.x0 + door.x1) / 2, LIVING.z + (door.z0 + door.z1) / 2]]
+    while (todo.length) {
+      const [x, z] = todo.pop()!, room = roomAt(x, z)
+      if (room) rooms.add(room.id)
+      for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
+        const key = `${(x + dx).toFixed(1)}|${(z + dz).toFixed(1)}`
+        if (seen.has(key) || !canStand(x + dx, z + dz, x, z, items)) continue
+        seen.add(key); todo.push([x + dx, z + dz])
+      }
+    }
+    return [...rooms].sort()
+  }
+  it('leads from the main door to every room', () => expect(reach(STARTER.items)).toEqual(ROOMS.map((r) => r.id).sort()))
+  it('is stopped by furniture across a doorway', () => {
+    expect(reach([{ ...item('bookshelf', 0.75, 0.15), room: 'kitchen' }])).toContain('dining')
+    expect(reach([{ ...item('bookshelf', 0.75, 0.15), room: 'kitchen' }, { ...item('sofa', 1.05, 0.8), room: 'kitchen' }])).not.toContain('kitchen')
+  })
+})
+
+describe('rooms', () => {
+  beforeEach(() => useStore.setState({ design: STARTER, past: [], future: [], selected: null, dragging: false, room: 'bedroom1' }))
+
+  it('adds furniture to the picked room, where it fits', () => {
+    s().add('armchair')
+    const added = s().design.items.at(-1)!
+    expect(added.room).toBe('bedroom1')
+    expect(findIssues(roomById('bedroom1'), [added])).toEqual({})
+  })
+  it('changes the finish of the picked room only', () => {
+    s().finish({ floor: 'walnut' })
+    expect(s().design.finishes.bedroom1.floor).toBe('walnut'); expect(s().design.finishes.living.floor).toBe('oak')
+  })
+  it('follows the selected item to its room', () => { s().select('living-sofa'); expect(s().room).toBe('living') })
 })

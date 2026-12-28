@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useStore, type Design } from '../store'
+import { useStore, type Finish, type Item } from '../store'
 
-interface Answer { ok: boolean; design: Design; summary: string; problems: string[]; left_out: string[]; note: string | null; needs: { not_available: string[] } }
+interface Answer { ok: boolean; design: { items: Omit<Item, 'room'>[] } & Finish; summary: string; problems: string[]; left_out: string[]; note: string | null; needs: { not_available: string[] } }
 
 async function askForDesign(brief: string, budget: number, city: string): Promise<Answer> {
   const res = await fetch('/api/design', {
@@ -24,7 +24,11 @@ export function Brief() {
     try {
       const a = await askForDesign(text.trim(), Math.round(budget), city)
       select(null)
-      edit(() => a.design) // one undo step brings the old room back
+      const { items, wall, floor } = a.design
+      edit((d) => ({ // one undo step brings the old room back
+        items: [...d.items.filter((i) => i.room !== 'living'), ...items.map((i) => ({ ...i, id: `living-${i.id}`, room: 'living' }))],
+        finishes: { ...d.finishes, living: { wall, floor } },
+      }))
       setAnswer(a)
     } catch (e) {
       setError((e as Error).message)
