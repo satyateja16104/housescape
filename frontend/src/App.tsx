@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { ROOM } from './data/room'
+import { LIVING } from './data/flat'
 import { Scene } from './scene/Scene'
 import { useStore, type View } from './store'
 import { Panel } from './ui/Panel'
@@ -36,7 +36,7 @@ export default function App() {
         <header>
           <div className="title">
             <h1>Housescape</h1>
-            <p>{ROOM.name}, {Math.round(ROOM.w * 1000)} × {Math.round(ROOM.d * 1000)} mm</p>
+            <p>{LIVING.name}, {Math.round(LIVING.w * 1000)} × {Math.round(LIVING.d * 1000)} mm</p>
           </div>
           <div className="segments" role="group" aria-label="View">
             {VIEWS.map((v) => <button key={v.id} aria-pressed={view === v.id} onClick={() => set({ view: v.id })}>{v.name}</button>)}

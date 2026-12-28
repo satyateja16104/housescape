@@ -1,7 +1,7 @@
 import cases from '../../shared/layout-cases.json'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ITEM_TYPES } from './data/catalogue'
-import { ROOM } from './data/room'
+import { CATALOGUE, ITEM_TYPES } from './data/catalogue'
+import { LIVING, roomById, windowSpot } from './data/flat'
 import { cityFactor, inr, itemPrice, paintPrice, totalPrice } from './lib/cost'
 import { corners, findIssues, findSpot, findWalkwayIssues, placeInRoom } from './lib/layout'
 import { STARTER, useStore, type Item } from './store'
@@ -14,15 +14,15 @@ describe('cost', () => {
   it('applies the city factor only to made-to-order work', () => {
     expect(itemPrice({ type: 'tvUnit', level: 'comfort' }, 'Mumbai')).toBe(60000)
     expect(itemPrice({ type: 'sofa', level: 'comfort' }, 'Mumbai')).toBe(55000)
-    expect(paintPrice('Mumbai')).toBeGreaterThan(paintPrice('Hyderabad'))
+    expect(paintPrice(LIVING, 'Mumbai')).toBeGreaterThan(paintPrice(LIVING, 'Hyderabad'))
   })
   it('uses the average for cities it does not know', () => {
     expect(cityFactor('  delhi ')).toEqual({ factor: 1.2, known: true })
     expect(cityFactor('Jaipur')).toEqual({ factor: 1, known: false })
   })
   it('totals items and paint', () => {
-    expect(totalPrice([], 'Pune')).toBe(paintPrice('Pune'))
-    expect(totalPrice([item('sofa', 0, 0), item('rug', 0, 0)], 'Pune')).toBe(64000 + paintPrice('Pune'))
+    expect(totalPrice(LIVING, [], 'Pune')).toBe(paintPrice(LIVING, 'Pune'))
+    expect(totalPrice(LIVING, [item('sofa', 0, 0), item('rug', 0, 0)], 'Pune')).toBe(64000 + paintPrice(LIVING, 'Pune'))
   })
   it('formats in Indian style', () => expect(inr(1234567)).toBe('₹12,34,567'))
 })
@@ -34,37 +34,46 @@ describe('layout', () => {
     expect(Math.max(...c.map((p) => p[1]))).toBeCloseTo(3.05)
     expect(c[0][0]).toBeCloseTo(0.575) // the back faces the left wall
   })
-  it('starts with a layout that has no problems', () => expect(findIssues(STARTER.items)).toEqual({}))
+  it('starts with a layout that has no problems', () => expect(findIssues(LIVING, STARTER.items)).toEqual({}))
   it('reports overlaps on both items, but not for rugs', () => {
-    const r = findIssues([item('sofa', 1.5, 1.5), item('coffeeTable', 1.5, 1.8), item('rug', 1.5, 1.5)])
+    const r = findIssues(LIVING, [item('sofa', 1.5, 1.5), item('coffeeTable', 1.5, 1.8), item('rug', 1.5, 1.5)])
     expect(Object.keys(r).sort()).toEqual(['coffeeTable', 'sofa'])
   })
-  it('lets items touch', () => expect(findIssues([item('armchair', 1, 1, 0, 'a'), item('armchair', 1.8, 1, 0, 'b')])).toEqual({}))
+  it('lets items touch', () => expect(findIssues(LIVING, [item('armchair', 1, 1, 0, 'a'), item('armchair', 1.8, 1, 0, 'b')])).toEqual({}))
   it('finds overlap at an angle that a bounding box would get wrong', () => {
-    expect(findIssues([item('armchair', 1, 1, 45, 'a'), item('armchair', 1.85, 1.85, 45, 'b')])).toEqual({})
+    expect(findIssues(LIVING, [item('armchair', 1, 1, 45, 'a'), item('armchair', 1.85, 1.85, 45, 'b')])).toEqual({})
   })
   it('protects the door and the way through', () => {
-    expect(findIssues([item('plant', 3, 3)]).plant).toEqual(['Blocks the main door'])
-    expect(findIssues([item('plant', 0.5, 3.7)]).plant).toEqual(['Blocks the way to the dining area'])
+    expect(findIssues(LIVING, [item('plant', 3, 3)]).plant).toEqual(['Blocks the main door'])
+    expect(findIssues(LIVING, [item('plant', 0.5, 3.7)]).plant).toEqual(['Blocks the way to the dining area'])
   })
   // backend/tests runs the same cases, so the two versions of the rules cannot drift apart
   it.each(cases)('agrees with the shared case: $name', (c) => {
+    const room = roomById(c.room)
     const items = c.items.map(([type, x, z, rot]) => item(type as Item['type'], x as number, z as number, rot as number))
-    expect(findIssues(items)).toEqual(c.issues)
-    expect(findWalkwayIssues(items)).toEqual({ unreachable: c.unreachable, wayThrough: c.wayThrough })
+    expect(findIssues(room, items)).toEqual(c.issues)
+    expect(findWalkwayIssues(room, items)).toEqual({ unreachable: c.unreachable, blocked: c.blocked })
+  })
+  it('hangs curtains at the window', () => { // the same numbers as backend/tests/test_flat.py
+    const spots = ['living', 'bedroom1', 'dining', 'kitchen'].map((id) => windowSpot(roomById(id), CATALOGUE.curtains.size))
+    const expected = [[1.9, 0.08, 0], [0.08, 1.8, 90], [3.92, 1.3, 270]]
+    expected.forEach(([x, z, rot], n) => {
+      expect(spots[n]!.x).toBeCloseTo(x); expect(spots[n]!.z).toBeCloseTo(z); expect(spots[n]!.rot).toBe(rot)
+    })
+    expect(spots[3]).toBeNull()
   })
   it('keeps items inside the room', () => {
     for (const rot of [0, 15, 45, 90, 200])
       for (const [x, z] of [[-5, -5], [9, 9], [1.8, 2]]) {
-        const p = placeInRoom(item('sofa', 0, 0, rot), x, z)
+        const p = placeInRoom(LIVING, item('sofa', 0, 0, rot), x, z)
         for (const [cx, cz] of corners(item('sofa', p.x, p.z, rot))) {
-          expect(cx).toBeGreaterThan(-1e-6); expect(cx).toBeLessThan(ROOM.w + 1e-6)
-          expect(cz).toBeGreaterThan(-1e-6); expect(cz).toBeLessThan(ROOM.d + 1e-6)
+          expect(cx).toBeGreaterThan(-1e-6); expect(cx).toBeLessThan(LIVING.w + 1e-6)
+          expect(cz).toBeGreaterThan(-1e-6); expect(cz).toBeLessThan(LIVING.d + 1e-6)
         }
       }
   })
   it('finds a free spot in an empty room for every item', () => {
-    for (const type of ITEM_TYPES) expect(findIssues([{ ...item(type, 0, 0), ...findSpot(type, []) }])).toEqual({})
+    for (const type of ITEM_TYPES) expect(findIssues(LIVING, [{ ...item(type, 0, 0), ...findSpot(LIVING, type, []) }])).toEqual({})
   })
 })
 

@@ -6,8 +6,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ai_provider
-from .catalogue import FLOORS, ITEMS, LEVELS, ROOM, WALL_COLORS, inr, item_price, paint_price
+from .catalogue import FLOORS, ITEMS, LEVELS, WALL_COLORS, inr, item_price, paint_price
 from .design_checks import check_design
+from .flat import LIVING
 from .placement_solver import place
 
 TRIES = 3
@@ -38,7 +39,7 @@ class Proposal(BaseModel):
 
 
 SYSTEM = f"""You are the furniture planner in Housescape, a home design app for India.
-Read the user's brief, then choose items for one {ROOM['name'].lower()} of {ROOM['w']} x {ROOM['d']} m.
+Read the user's brief, then choose items for one {LIVING.name.lower()} of {LIVING.w} x {LIVING.d} m.
 
 Rules:
 - Choose only from the catalogue. Never invent items, colours or prices.
@@ -57,7 +58,7 @@ def _prompt(brief: str, budget: int, city: str) -> str:
         {"type": t, "name": c["name"], "size_m": c["size"], "colors": c["colors"], "price": {lv: item_price(t, lv, city) for lv in LEVELS}}
         for t, c in ITEMS.items()
     ]
-    paint = paint_price(city)
+    paint = paint_price(LIVING, city)
     return (
         f"Catalogue (INR):\n{json.dumps(catalogue)}\n\n"
         f"Budget: {inr(budget)}. Wall paint takes {inr(paint)}, so {inr(max(0, budget - paint))} is available for items.\n\n"
@@ -93,9 +94,9 @@ def design(brief: str, budget: int, city: str, generate=ai_provider.generate) ->
         if must is None:  # fixed by the first answer, so the AI cannot drop a must-have to pass
             needs = p.needs
             must, avoid = needs.must_have, [t for t in needs.avoid if t not in needs.must_have]
-            least = paint_price(city) + sum(item_price(t, "basic", city) for t in must)
-        items, no_room = place(_with_ids(p.items[:MAX_ITEMS]), must)
-        problems = check_design(items, must, budget, city, avoid)
+            least = paint_price(LIVING, city) + sum(item_price(t, "basic", city) for t in must)
+        items, no_room = place(LIVING, _with_ids(p.items[:MAX_ITEMS]), must)
+        problems = check_design(LIVING, items, must, budget, city, avoid)
         dropped = [ITEMS[i["type"]]["name"] for i in no_room]
         result = {
             "ok": not problems,

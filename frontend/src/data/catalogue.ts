@@ -12,7 +12,7 @@ export interface CatalogueItem {
   madeToOrder?: boolean // the city factor applies
   flat?: boolean // other items may stand on it
   reach?: boolean // people must be able to walk up to it
-  fixed?: { x: number; z: number; rot: number } // has one place in the room
+  atWindow?: boolean // hangs at the room's window and cannot be moved
   colors: string[]
 }
 

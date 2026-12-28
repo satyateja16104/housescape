@@ -1,0 +1,64 @@
+{
+  "about": "An invented sample 2BHK, not a real home. Metres; x runs right, z runs down the plan. A room's x and z are its inner top-left corner in the flat. Everything else is measured from that corner; from and to run along the wall. A door or gap between two rooms is listed in both. The first opening that is not a window is the way into the room from the main door.",
+  "height": 2.8,
+  "wall": 0.12,
+  "walkway": 0.7,
+  "gapClearance": 0.9,
+  "rooms": [
+    {
+      "id": "living", "name": "Living room", "x": 3.52, "z": 0, "w": 4.0, "d": 4.4, "furnished": true,
+      "openings": [
+        { "side": "E", "from": 2.8, "to": 3.8, "sill": 0, "head": 2.1, "type": "door" },
+        { "side": "S", "from": 0, "to": 1.8, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "dining" },
+        { "side": "N", "from": 0.9, "to": 2.9, "sill": 0.9, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "dining", "name": "Dining area", "x": 3.52, "z": 4.52, "w": 4.0, "d": 2.6, "furnished": true,
+      "openings": [
+        { "side": "N", "from": 0, "to": 1.8, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "living" },
+        { "side": "W", "from": 0.08, "to": 0.98, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom1" },
+        { "side": "W", "from": 1.3, "to": 2.2, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom2" },
+        { "side": "S", "from": 0.3, "to": 1.2, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "kitchen" },
+        { "side": "S", "from": 2.82, "to": 3.57, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bathroom2" },
+        { "side": "E", "from": 0.6, "to": 2.0, "sill": 0.9, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "kitchen", "name": "Kitchen", "x": 3.52, "z": 7.24, "w": 2.4, "d": 2.2, "furnished": true,
+      "openings": [
+        { "side": "N", "from": 0.3, "to": 1.2, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "dining" },
+        { "side": "S", "from": 0.6, "to": 1.8, "sill": 1.05, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "bedroom1", "name": "Main bedroom", "x": 0, "z": 1.62, "w": 3.4, "d": 4.0, "furnished": true,
+      "openings": [
+        { "side": "E", "from": 2.98, "to": 3.88, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "dining" },
+        { "side": "N", "from": 2.5, "to": 3.25, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bathroom1" },
+        { "side": "W", "from": 0.9, "to": 2.7, "sill": 0.9, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "bedroom2", "name": "Second bedroom", "x": 0, "z": 5.74, "w": 3.4, "d": 3.7, "furnished": true,
+      "openings": [
+        { "side": "E", "from": 0.08, "to": 0.98, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "dining" },
+        { "side": "W", "from": 1.2, "to": 3.0, "sill": 0.9, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "bathroom1", "name": "Main bathroom", "x": 0, "z": 0, "w": 3.4, "d": 1.5, "furnished": false,
+      "openings": [
+        { "side": "S", "from": 2.5, "to": 3.25, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom1" },
+        { "side": "W", "from": 0.4, "to": 1.0, "sill": 1.5, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "bathroom2", "name": "Common bathroom", "x": 6.04, "z": 7.24, "w": 1.48, "d": 2.2, "furnished": false,
+      "openings": [
+        { "side": "N", "from": 0.3, "to": 1.05, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "dining" },
+        { "side": "E", "from": 0.8, "to": 1.4, "sill": 1.5, "head": 2.1, "type": "window" }
+      ]
+    }
+  ]
+}

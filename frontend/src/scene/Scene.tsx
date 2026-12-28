@@ -5,13 +5,13 @@ import { EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postproces
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import { CATALOGUE } from '../data/catalogue'
-import { ROOM } from '../data/room'
+import { LIVING } from '../data/flat'
 import { corners, findIssues, overlaps } from '../lib/layout'
 import { useStore, type Item } from '../store'
 import { HitBox, Model } from './Furniture'
 import { Room } from './Room'
 
-const { w: W, d: D } = ROOM
+const { w: W, d: D } = LIVING
 const RAD = Math.PI / 180
 const EYE = 1.55
 const sunTarget = new THREE.Object3D()
@@ -182,7 +182,7 @@ function Redraw() {
 export function Scene() {
   const { items, wall, floor } = useStore((s) => s.design)
   const selected = useStore((s) => s.selected), view = useStore((s) => s.view)
-  const issues = findIssues(items), walking = view === 'walk'
+  const issues = findIssues(LIVING, items), walking = view === 'walk'
   return (
     <Canvas shadows="percentage" frameloop="demand" dpr={[1, 1.2]} gl={{ antialias: false, powerPreference: 'high-performance' }}
       camera={{ near: 0.05, far: 60 }} onPointerMissed={() => useStore.getState().select(null)}>

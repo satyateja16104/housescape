@@ -1,6 +1,6 @@
 import { CATALOGUE, FLOORS, ITEM_TYPES, LEVELS, WALL_COLORS } from '../data/catalogue'
 import { cityFactor, inr, itemPrice, KNOWN_CITIES, paintPrice, totalPrice } from '../lib/cost'
-import { WALKWAY } from '../data/room'
+import { LIVING, WALKWAY } from '../data/flat'
 import { findIssues, findWalkwayIssues } from '../lib/layout'
 import { useStore, type Item } from '../store'
 import { Brief } from './Brief'
@@ -18,7 +18,7 @@ function Swatches({ colors, value, onPick, label }: { colors: string[]; value: s
 function Cost() {
   const items = useStore((s) => s.design.items), budget = useStore((s) => s.budget), city = useStore((s) => s.city)
   const { set } = useStore.getState()
-  const total = totalPrice(items, city), left = budget - total, { factor, known } = cityFactor(city)
+  const total = totalPrice(LIVING, items, city), left = budget - total, { factor, known } = cityFactor(city)
   return (
     <section className={left < 0 ? 'cost over' : 'cost'}>
       <p className="total" aria-live="polite">{inr(total)}</p>
@@ -53,7 +53,7 @@ function Editor({ item }: { item: Item }) {
       </div>
       <Swatches label="Colour" colors={c.colors} value={item.color} onPick={(color) => update(item.id, { color })} />
       <div className="actions">
-        {!c.fixed && <><button onClick={() => rotate(item.id, -90)}>Turn left</button><button onClick={() => rotate(item.id, 90)}>Turn right</button></>}
+        {!c.atWindow && <><button onClick={() => rotate(item.id, -90)}>Turn left</button><button onClick={() => rotate(item.id, 90)}>Turn right</button></>}
         <button className="danger" onClick={() => remove(item.id)}>Remove</button>
       </div>
     </div>
@@ -64,8 +64,8 @@ export function Panel() {
   const { items, wall, floor } = useStore((s) => s.design)
   const selected = useStore((s) => s.selected), city = useStore((s) => s.city)
   const { select, add, edit } = useStore.getState()
-  const issues = findIssues(items), mm = Math.round(WALKWAY * 1000)
-  const { unreachable, wayThrough } = findWalkwayIssues(items)
+  const issues = findIssues(LIVING, items), mm = Math.round(WALKWAY * 1000)
+  const { unreachable, blocked } = findWalkwayIssues(LIVING, items)
   for (const id of unreachable) (issues[id] ??= []).push(`No ${mm} mm walkway to its front`)
   return (
     <aside>
@@ -73,7 +73,7 @@ export function Panel() {
       <Brief />
       <section>
         <h2>In this room</h2>
-        {!wayThrough && <p className="issue">The way from the main door to the dining area is narrower than {mm} mm</p>}
+        {blocked.map((name) => <p key={name} className="issue">The way to the {name} is narrower than {mm} mm</p>)}
         <ul className="items">
           {items.map((i) => (
             <li key={i.id} className={selected === i.id ? 'open' : ''}>
@@ -85,13 +85,13 @@ export function Panel() {
               {selected === i.id && <Editor item={i} />}
             </li>
           ))}
-          <li><div className="row"><span>Wall paint<small>Walls only, with labour</small></span><b>{inr(paintPrice(city))}</b></div></li>
+          <li><div className="row"><span>Wall paint<small>Walls only, with labour</small></span><b>{inr(paintPrice(LIVING, city))}</b></div></li>
         </ul>
       </section>
       <section>
         <h2>Add furniture</h2>
         <div className="add">
-          {ITEM_TYPES.filter((t) => !(CATALOGUE[t].fixed && items.some((i) => i.type === t))).map((t) => (
+          {ITEM_TYPES.filter((t) => !(CATALOGUE[t].atWindow && items.some((i) => i.type === t))).map((t) => (
             <button key={t} onClick={() => add(t)}>{CATALOGUE[t].name}</button>
           ))}
         </div>

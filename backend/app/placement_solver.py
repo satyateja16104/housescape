@@ -1,16 +1,17 @@
 """Places furniture with OR-Tools CP-SAT. Whole millimetres; axes and turns as in the frontend."""
 from ortools.sat.python import cp_model
 
-from .catalogue import ITEMS, KEEP_CLEAR, ROOM, SOLVER_WALKWAY, WALLS
+from .catalogue import ITEMS
 from .design_checks import walkway_issues
+from .flat import WALKWAY, Entry, Room
 
-W, D = round(ROOM["w"] * 1000), round(ROOM["d"] * 1000)
 SIDE = {0: "N", 90: "W", 180: "S", 270: "E"}  # the wall behind an item at each turn
 BACK_TO_WALL = {"sofa", "tvUnit", "bookshelf"}
 BESIDE_WALL = {"sideTable", "lamp", "plant"}
 FRONT = {"sofa": 350, "armchair": 500, "bookshelf": 600, "tvUnit": 600}  # free depth in front
 VIEW = 800  # width of the strip between sofa and TV that stays open
 SECONDS = 3.0
+FAR = 100_000  # beyond any room, in mm
 
 
 def mm(v: float) -> int:
@@ -26,7 +27,7 @@ class _Box:
 
 
 class _Item(_Box):
-    def __init__(self, m: cp_model.CpModel, id_: str, type_: str):
+    def __init__(self, m: cp_model.CpModel, room: Room, id_: str, type_: str):
         self.id, self.type = id_, type_
         w, d = mm(ITEMS[type_]["size"][0]), mm(ITEMS[type_]["size"][1])
         self.turn = {r: m.new_bool_var("") for r in SIDE}
@@ -34,10 +35,10 @@ class _Item(_Box):
         if type_ in BESIDE_WALL:
             m.add(self.turn[0] == 1)  # square, so turning changes nothing
         sideways = self.turn[90] + self.turn[270]
-        x0, z0 = m.new_int_var(0, W, ""), m.new_int_var(0, D, "")
+        x0, z0 = m.new_int_var(0, mm(room.w), ""), m.new_int_var(0, mm(room.d), "")
         super().__init__(x0, z0, x0 + w + (d - w) * sideways, z0 + d + (w - d) * sideways, m.new_bool_var(""))
-        m.add(self.x1 <= W)
-        m.add(self.z1 <= D)
+        m.add(self.x1 <= mm(room.w)).only_enforce_if(self.on)
+        m.add(self.z1 <= mm(room.d)).only_enforce_if(self.on)
 
 
 def _apart(m, a: _Box, b: _Box):
@@ -49,29 +50,61 @@ def _apart(m, a: _Box, b: _Box):
 
 def _far(m, a, b, on):
     """|a - b| as a cost, or 0 when `on` is false."""
-    v = m.new_int_var(0, 4 * (W + D), "")
+    v = m.new_int_var(0, FAR, "")
     m.add(v >= a - b).only_enforce_if(on)
     m.add(v >= b - a).only_enforce_if(on)
     return v
 
 
-def _along_wall(m, i: _Item, side: str, on):
-    """Touch the wall on this side and stay on its solid part."""
-    wall = next(w for w in WALLS if w["side"] == side)
-    m.add({"N": i.z0 == 0, "W": i.x0 == 0, "S": i.z1 == D, "E": i.x1 == W}[side]).only_enforce_if(on)
+def _along_wall(m, room: Room, i: _Item, side: str, *when):
+    """Touch the wall on this side. Furniture with its back to the wall must not cover an opening."""
+    m.add({"N": i.z0 == 0, "W": i.x0 == 0, "S": i.z1 == mm(room.d), "E": i.x1 == mm(room.w)}[side]).only_enforce_if(*when)
     a, b = (i.x0, i.x1) if side in "NS" else (i.z0, i.z1)
-    m.add(a >= mm(wall["from"])).only_enforce_if(on)
-    m.add(b <= mm(wall["to"])).only_enforce_if(on)
-    for o in wall["openings"]:
-        if i.type in BACK_TO_WALL and ITEMS[i.type]["size"][2] > o["sill"]:  # do not cover a window
+    for o in room.openings:
+        if o["side"] == side and i.type in BACK_TO_WALL and ITEMS[i.type]["size"][2] > o["sill"]:
             before = m.new_bool_var("")
-            m.add(b <= mm(o["from"])).only_enforce_if(on, before)
-            m.add(a >= mm(o["to"])).only_enforce_if(on, before.Not())
+            m.add(b <= mm(o["from"])).only_enforce_if(*when, before)
+            m.add(a >= mm(o["to"])).only_enforce_if(*when, before.Not())
 
 
-def _build(wanted: list[tuple[str, str]], must: set[str], has_curtains: bool):
+def _strip(m, horizontal: bool, at, start, end, on) -> _Box:
+    """A walkway whose middle line runs from start to end, at x or z = at."""
+    half = mm(WALKWAY) // 2
+    low, high = m.new_int_var(-FAR, FAR, ""), m.new_int_var(-FAR, FAR, "")
+    m.add_min_equality(low, [start, end])
+    m.add_max_equality(high, [start, end])
+    if horizontal:
+        return _Box(low - half, at - half, high + half, at + half, on)
+    return _Box(at - half, low - half, at + half, high + half, on)
+
+
+def _path(m, a: Entry, b: Entry) -> list[_Box]:
+    """Strips to keep empty so that people can walk from a to b: one of two L shapes, along x or z first.
+    The corner may slide as far as the two entries are wide. design_checks still has the last word."""
+    half = mm(WALKWAY) // 2
+
+    def line(e: Entry, axis: str):  # where the middle of a walkway may cross this entry
+        low, high = (e.x0, e.x1) if axis == "x" else (e.z0, e.z1)
+        return m.new_int_var(mm(low) + half, max(mm(low) + half, mm(high) - half), "")
+
+    def middle(e: Entry, axis: str) -> int:
+        return mm((e.x0 + e.x1) / 2) if axis == "x" else mm((e.z0 + e.z1) / 2)
+
+    x_first = m.new_bool_var("")
+    strips = []
+    for on, first, second in ((x_first, "x", "z"), (x_first.Not(), "z", "x")):
+        at_a, at_b = line(a, second), line(b, first)
+        strips += [
+            _strip(m, first == "x", at_a, middle(a, first), at_b, on),
+            _strip(m, first != "x", at_b, at_a, middle(b, second), on),
+        ]
+    return strips
+
+
+def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: dict | None):
     m = cp_model.CpModel()
-    items = [_Item(m, id_, type_) for id_, type_ in wanted]
+    width, depth = mm(room.w), mm(room.d)
+    items = [_Item(m, room, id_, type_) for id_, type_ in wanted]
     first = {}
     for i in items:
         first.setdefault(i.type, i)
@@ -79,11 +112,15 @@ def _build(wanted: list[tuple[str, str]], must: set[str], has_curtains: bool):
     cost = [(-1_000_000 if i.id in must else -100_000) * i.on for i in items]  # placing items matters most
 
     yes = m.new_constant(1)
-    fixed = [_Box(*(mm(r[k]) for k in ("x0", "z0", "x1", "z1")), yes) for r in [*(k["rect"] for k in KEEP_CLEAR), SOLVER_WALKWAY]]
-    if has_curtains:
-        c = ITEMS["curtains"]
-        (cw, cd, _), at = c["size"], c["fixed"]
-        fixed.append(_Box(mm(at["x"] - cw / 2), mm(at["z"] - cd / 2), mm(at["x"] + cw / 2), mm(at["z"] + cd / 2), yes))
+    way_in, *others = room.entries
+    fixed = [_Box(mm(e.x0), mm(e.z0), mm(e.x1), mm(e.z1), yes) for e in room.entries]
+    for other in others:
+        fixed += _path(m, way_in, other)
+    if curtains:
+        w, d, _ = ITEMS["curtains"]["size"]
+        hx, hz = (d / 2, w / 2) if curtains["rot"] in (90, 270) else (w / 2, d / 2)
+        x, z = curtains["x"], curtains["z"]
+        fixed.append(_Box(mm(x - hx), mm(z - hz), mm(x + hx), mm(z + hz), yes))
     for n, a in enumerate(items):
         for b in [*items[n + 1:], *fixed]:
             _apart(m, a, b)
@@ -96,26 +133,26 @@ def _build(wanted: list[tuple[str, str]], must: set[str], has_curtains: bool):
     for i in items:
         if i.type in BACK_TO_WALL:
             for turn, side in SIDE.items():
-                _along_wall(m, i, side, i.turn[turn])
+                _along_wall(m, room, i, side, i.turn[turn], i.on)
         if i.type in BESIDE_WALL:
             touch = {side: m.new_bool_var("") for side in "NWSE"}
             m.add_bool_or(touch.values())
             for side, t in touch.items():
-                _along_wall(m, i, side, t)
+                _along_wall(m, room, i, side, t, i.on)
             if i.type == "plant":  # prefers a corner
                 corner = m.new_bool_var("")
                 m.add(sum(touch.values()) >= 2).only_enforce_if(corner)
                 cost.append(-1500 * corner)
-        if depth := FRONT.get(i.type):
-            x0, z0, x1, z1 = (m.new_int_var(0, max(W, D), "") for _ in range(4))
+        if reach := FRONT.get(i.type):
+            x0, z0, x1, z1 = (m.new_int_var(0, max(width, depth), "") for _ in range(4))
             for turn, (a, b, c, d) in {
-                0: (i.x0, i.z1, i.x1, i.z1 + depth), 180: (i.x0, i.z0 - depth, i.x1, i.z0),
-                90: (i.x1, i.z0, i.x1 + depth, i.z1), 270: (i.x0 - depth, i.z0, i.x0, i.z1),
+                0: (i.x0, i.z1, i.x1, i.z1 + reach), 180: (i.x0, i.z0 - reach, i.x1, i.z0),
+                90: (i.x1, i.z0, i.x1 + reach, i.z1), 270: (i.x0 - reach, i.z0, i.x0, i.z1),
             }.items():
                 for var, value in zip((x0, z0, x1, z1), (a, b, c, d)):
-                    m.add(var == value).only_enforce_if(i.turn[turn])
-            m.add(x1 <= W)
-            m.add(z1 <= D)
+                    m.add(var == value).only_enforce_if(i.turn[turn], i.on)
+            m.add(x1 <= width)
+            m.add(z1 <= depth)
             front = _Box(x0, z0, x1, z1, i.on)
             for other in items:
                 if other is not i:
@@ -130,9 +167,9 @@ def _build(wanted: list[tuple[str, str]], must: set[str], has_curtains: bool):
             m.add_min_equality(facing, [on, tv.turn[turn]])
             sideways = turn in (90, 270)
             cost.append(3 * (_far(m, sofa.cz, tv.cz, facing) if sideways else _far(m, sofa.cx, tv.cx, facing)))
-            start = m.new_int_var(-W - D, W + D, "")
+            start = m.new_int_var(-FAR, FAR, "")
             m.add(2 * start == (tv.cz if sideways else tv.cx) - VIEW)
-            view = _Box(0, start, W, start + VIEW, facing) if sideways else _Box(start, 0, start + VIEW, D, facing)
+            view = _Box(0, start, width, start + VIEW, facing) if sideways else _Box(start, 0, start + VIEW, depth, facing)
             for i in items:
                 if i not in (sofa, tv, table):
                     _apart(m, view, i)
@@ -165,11 +202,11 @@ def _build(wanted: list[tuple[str, str]], must: set[str], has_curtains: bool):
     return m, items
 
 
-def _rug(placed: dict[str, dict]) -> dict:
-    """Under the coffee table, or in front of the sofa, or in the middle of the room."""
+def _rug(room: Room, placed: dict[str, dict]) -> dict | None:
+    """Under the coffee table, or in front of the sofa, or in the middle of the room. None if it does not fit."""
     w, d, _ = ITEMS["rug"]["size"]
     sofa, table = placed.get("sofa"), placed.get("coffeeTable")
-    x, z, rot = ROOM["w"] / 2, ROOM["d"] / 2, 90
+    x, z, rot = room.w / 2, room.d / 2, 90 if room.d >= room.w else 0
     if table:
         x, z, rot = table["x"], table["z"], table["rot"]
     elif sofa:
@@ -177,10 +214,12 @@ def _rug(placed: dict[str, dict]) -> dict:
         dx, dz = {0: (0, 1), 90: (1, 0), 180: (0, -1), 270: (-1, 0)}[sofa["rot"]]
         x, z, rot = sofa["x"] + dx * out, sofa["z"] + dz * out, sofa["rot"]
     hx, hz = (d / 2, w / 2) if rot in (90, 270) else (w / 2, d / 2)
-    return {"x": min(max(x, hx), ROOM["w"] - hx), "z": min(max(z, hz), ROOM["d"] - hz), "rot": rot}
+    if 2 * hx > room.w or 2 * hz > room.d:
+        return None
+    return {"x": min(max(x, hx), room.w - hx), "z": min(max(z, hz), room.d - hz), "rot": rot}
 
 
-def place(wanted: list[dict], must_have: list[str]) -> tuple[list[dict], list[dict]]:
+def place(room: Room, wanted: list[dict], must_have: list[str]) -> tuple[list[dict], list[dict]]:
     """Give each item (id, type, ...) an x, z and rot. Returns the placed items and those with no room."""
     left, must = list(must_have), set()
     for i in wanted:
@@ -190,7 +229,8 @@ def place(wanted: list[dict], must_have: list[str]) -> tuple[list[dict], list[di
     solid = [i for i in wanted if not ITEMS[i["type"]].get("flat")]
     flat = {i["type"]: i for i in reversed(wanted) if ITEMS[i["type"]].get("flat")}  # one of each
 
-    m, boxes = _build([(i["id"], i["type"]) for i in solid], must, "curtains" in flat)
+    curtains = room.window_spot(ITEMS["curtains"]["size"]) if "curtains" in flat else None
+    m, boxes = _build(room, [(i["id"], i["type"]) for i in solid], must, curtains)
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = SECONDS
     solver.parameters.num_workers = 4
@@ -206,8 +246,8 @@ def place(wanted: list[dict], must_have: list[str]) -> tuple[list[dict], list[di
             for b in boxes if solver.value(b.on)
         }
         placed = [{**i, **spots[i["id"]]} for i in solid if i["id"] in spots]
-        unreachable, way_through = walkway_issues(placed)
-        bad = len(unreachable) + (not way_through)
+        unreachable, blocked = walkway_issues(room, placed)
+        bad = len(unreachable) + len(blocked)
         if best is None or bad < best[0]:
             best = (bad, placed)
         if not unreachable:
@@ -223,9 +263,9 @@ def place(wanted: list[dict], must_have: list[str]) -> tuple[list[dict], list[di
     placed = best[1] if best else []
 
     by_type = {i["type"]: i for i in reversed(placed)}
-    if "rug" in flat:
-        placed.append({**flat["rug"], **_rug(by_type)})
-    if "curtains" in flat:
-        placed.append({**flat["curtains"], **ITEMS["curtains"]["fixed"]})
+    if "rug" in flat and (rug := _rug(room, by_type)):
+        placed.append({**flat["rug"], **rug})
+    if curtains:
+        placed.append({**flat["curtains"], **curtains})
     ids = {i["id"] for i in placed}
     return [i for w in wanted for i in placed if i["id"] == w["id"]], [i for i in wanted if i["id"] not in ids]

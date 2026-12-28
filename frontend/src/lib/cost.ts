@@ -1,5 +1,5 @@
 import { CATALOGUE, CITY_FACTORS, PAINT_PER_SQFT } from '../data/catalogue'
-import { WALL_AREA } from '../data/room'
+import { wallArea, type RoomPlan } from '../data/flat'
 import type { Item } from '../store'
 
 const CITY_FACTOR = Object.fromEntries(Object.entries(CITY_FACTORS).map(([city, f]) => [city.toLowerCase(), f]))
@@ -15,10 +15,10 @@ export function itemPrice(item: Pick<Item, 'type' | 'level'>, city: string) {
   return Math.round(c.price[item.level] * (c.madeToOrder ? cityFactor(city).factor : 1))
 }
 
-export const paintPrice = (city: string) =>
-  Math.round((WALL_AREA * 10.7639 * PAINT_PER_SQFT * cityFactor(city).factor) / 100) * 100
+export const paintPrice = (room: RoomPlan, city: string) =>
+  Math.round((wallArea(room) * 10.7639 * PAINT_PER_SQFT * cityFactor(city).factor) / 100) * 100
 
-export const totalPrice = (items: Pick<Item, 'type' | 'level'>[], city: string) =>
-  items.reduce((sum, i) => sum + itemPrice(i, city), paintPrice(city))
+export const totalPrice = (room: RoomPlan, items: Pick<Item, 'type' | 'level'>[], city: string) =>
+  items.reduce((sum, i) => sum + itemPrice(i, city), paintPrice(room, city))
 
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN')
