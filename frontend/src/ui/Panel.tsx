@@ -1,9 +1,12 @@
+import { useMemo } from 'react'
 import { CATALOGUE, FLOORS, ITEM_TYPES, LEVELS, WALL_COLORS } from '../data/catalogue'
-import { cityFactor, inr, itemPrice, KNOWN_CITIES, paintPrice, totalPrice } from '../lib/cost'
-import { LIVING, WALKWAY } from '../data/flat'
+import { FURNISHED, roomById, WALKWAY, windowSpot, type RoomPlan } from '../data/flat'
+import { cityFactor, flatPrice, inr, itemPrice, KNOWN_CITIES, paintPrice, roomPrice } from '../lib/cost'
 import { findIssues, findWalkwayIssues } from '../lib/layout'
-import { useStore, type Item } from '../store'
+import { useRoomItems, useStore, type Item } from '../store'
 import { Brief } from './Brief'
+
+const MM = Math.round(WALKWAY * 1000)
 
 function Swatches({ colors, value, onPick, label }: { colors: string[]; value: string; onPick: (c: string) => void; label: string }) {
   return (
@@ -18,7 +21,7 @@ function Swatches({ colors, value, onPick, label }: { colors: string[]; value: s
 function Cost() {
   const items = useStore((s) => s.design.items), budget = useStore((s) => s.budget), city = useStore((s) => s.city)
   const { set } = useStore.getState()
-  const total = totalPrice(LIVING, items, city), left = budget - total, { factor, known } = cityFactor(city)
+  const total = flatPrice(items, city), left = budget - total, { factor, known } = cityFactor(city)
   return (
     <section className={left < 0 ? 'cost over' : 'cost'}>
       <p className="total" aria-live="polite">{inr(total)}</p>
@@ -41,6 +44,27 @@ function Cost() {
   )
 }
 
+/** Broken rules in one room: per item id, and for the room as a whole. */
+function useRoomIssues(room: RoomPlan, items: Item[]) {
+  return useMemo(() => {
+    const byItem = findIssues(room, items), { unreachable, blocked } = findWalkwayIssues(room, items)
+    for (const id of unreachable) (byItem[id] ??= []).push(`No ${MM} mm walkway to its front`)
+    return { byItem, ofRoom: blocked.map((name) => `The way to the ${name} is narrower than ${MM} mm`) }
+  }, [room, items])
+}
+
+function RoomButton({ room }: { room: RoomPlan }) {
+  const items = useRoomItems(room.id), city = useStore((s) => s.city), picked = useStore((s) => s.room === room.id)
+  const { byItem, ofRoom } = useRoomIssues(room, items)
+  const problem = ofRoom.length > 0 || Object.keys(byItem).length > 0
+  return (
+    <button className="row" aria-pressed={picked} onClick={() => useStore.getState().pickRoom(room.id)}>
+      <span>{room.name}<small className={problem ? 'bad' : ''}>{problem ? 'Needs a fix' : items.length ? `${items.length} items` : 'Empty'}</small></span>
+      <b>{inr(roomPrice(room, items, city))}</b>
+    </button>
+  )
+}
+
 function Editor({ item }: { item: Item }) {
   const { update, rotate, remove } = useStore.getState()
   const c = CATALOGUE[item.type]
@@ -60,20 +84,17 @@ function Editor({ item }: { item: Item }) {
   )
 }
 
-export function Panel() {
-  const { items, wall, floor } = useStore((s) => s.design)
+function RoomEditor({ room }: { room: RoomPlan }) {
+  const items = useRoomItems(room.id), { wall, floor } = useStore((s) => s.design.finishes[room.id])
   const selected = useStore((s) => s.selected), city = useStore((s) => s.city)
-  const { select, add, edit } = useStore.getState()
-  const issues = findIssues(LIVING, items), mm = Math.round(WALKWAY * 1000)
-  const { unreachable, blocked } = findWalkwayIssues(LIVING, items)
-  for (const id of unreachable) (issues[id] ??= []).push(`No ${mm} mm walkway to its front`)
+  const { select, add, finish } = useStore.getState()
+  const { byItem, ofRoom } = useRoomIssues(room, items)
+  const canAdd = ITEM_TYPES.filter((t) => !CATALOGUE[t].atWindow || (windowSpot(room, CATALOGUE[t].size) && !items.some((i) => i.type === t)))
   return (
-    <aside>
-      <Cost />
-      <Brief />
+    <>
       <section>
-        <h2>In this room</h2>
-        {blocked.map((name) => <p key={name} className="issue">The way to the {name} is narrower than {mm} mm</p>)}
+        <h2>{room.name}</h2>
+        {ofRoom.map((text) => <p key={text} className="issue">{text}</p>)}
         <ul className="items">
           {items.map((i) => (
             <li key={i.id} className={selected === i.id ? 'open' : ''}>
@@ -81,30 +102,42 @@ export function Panel() {
                 <span>{CATALOGUE[i.type].name}<small>{LEVELS.find((l) => l.id === i.level)!.name}</small></span>
                 <b>{inr(itemPrice(i, city))}</b>
               </button>
-              {issues[i.id] && <p className="issue">{[...new Set(issues[i.id])].join('. ')}</p>}
+              {byItem[i.id] && <p className="issue">{[...new Set(byItem[i.id])].join('. ')}</p>}
               {selected === i.id && <Editor item={i} />}
             </li>
           ))}
-          <li><div className="row"><span>Wall paint<small>Walls only, with labour</small></span><b>{inr(paintPrice(LIVING, city))}</b></div></li>
+          <li><div className="row"><span>Wall paint<small>Walls only, with labour</small></span><b>{inr(paintPrice(room, city))}</b></div></li>
         </ul>
       </section>
       <section>
         <h2>Add furniture</h2>
-        <div className="add">
-          {ITEM_TYPES.filter((t) => !(CATALOGUE[t].atWindow && items.some((i) => i.type === t))).map((t) => (
-            <button key={t} onClick={() => add(t)}>{CATALOGUE[t].name}</button>
-          ))}
-        </div>
+        <div className="add">{canAdd.map((t) => <button key={t} onClick={() => add(t)}>{CATALOGUE[t].name}</button>)}</div>
       </section>
       <section>
         <h2>Walls</h2>
-        <Swatches label="Wall colour" colors={WALL_COLORS} value={wall} onPick={(c) => edit((d) => ({ ...d, wall: c }))} />
+        <Swatches label="Wall colour" colors={WALL_COLORS} value={wall} onPick={(c) => finish({ wall: c })} />
         <h2>Floor</h2>
         <div className="segments" role="group" aria-label="Floor">
-          {FLOORS.map((f) => <button key={f.id} aria-pressed={floor === f.id} onClick={() => edit((d) => ({ ...d, floor: f.id }))}>{f.name}</button>)}
+          {FLOORS.map((f) => <button key={f.id} aria-pressed={floor === f.id} onClick={() => finish({ floor: f.id })}>{f.name}</button>)}
         </div>
         <p className="note">Flooring and the television are shown but not in the budget.</p>
       </section>
+    </>
+  )
+}
+
+export function Panel() {
+  const room = useStore((s) => roomById(s.room))
+  return (
+    <aside>
+      <Cost />
+      <Brief />
+      <section>
+        <h2>Rooms</h2>
+        <div className="rooms">{FURNISHED.map((r) => <RoomButton key={r.id} room={r} />)}</div>
+        <p className="note">Bathrooms are shown but not furnished or priced.</p>
+      </section>
+      <RoomEditor room={room} />
     </aside>
   )
 }

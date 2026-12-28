@@ -19,6 +19,10 @@ export const { height: HEIGHT, wall: WALL, walkway: WALKWAY } = data
 export const ROOMS = data.rooms as RoomPlan[]
 export const roomById = (id: string) => ROOMS.find((r) => r.id === id)!
 export const LIVING = roomById('living')
+/** Bathrooms are shown but not furnished, so they cost nothing. */
+export const FURNISHED = ROOMS.filter((r) => r.furnished)
+/** Outer size of all rooms together, without the outside walls. */
+export const FLAT_SIZE = { w: Math.max(...ROOMS.map((r) => r.x + r.w)), d: Math.max(...ROOMS.map((r) => r.z + r.d)) }
 
 export const wallLength = (room: RoomPlan, side: Side) => (side === 'N' || side === 'S' ? room.w : room.d)
 

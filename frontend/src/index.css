@@ -20,6 +20,7 @@ aside section:first-child { border-top: 0; }
 header { position: absolute; inset: 16px 16px auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; pointer-events: none; }
 header > * { pointer-events: auto; }
 .title { margin-right: auto; }
+.title { text-shadow: 0 0 6px #fffc; }
 h1 { font-size: 24px; line-height: 1.1; font-weight: 700; }
 .title p { font-size: 14px; color: #4a4439; }
 h2 { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
@@ -70,3 +71,9 @@ form + div .issue { padding-top: 10px; }
   .hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+
+.rooms .row { padding: 6px 10px; border-radius: 8px; }
+.rooms .row[aria-pressed='true'] { background: var(--fill); box-shadow: inset 3px 0 0 var(--main); }
+.row .bad { color: var(--bad); }
+.room-label { padding: 2px 8px; border-radius: 6px; background: #ffffffd9; font-size: 13px; white-space: nowrap; pointer-events: none; }
+.room-label.picked { background: var(--main); color: #fff; font-weight: 600; }
