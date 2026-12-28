@@ -1,7 +1,9 @@
 import { CATALOGUE, FLOORS, ITEM_TYPES, LEVELS, WALL_COLORS } from '../data/catalogue'
 import { cityFactor, inr, itemPrice, KNOWN_CITIES, paintPrice, totalPrice } from '../lib/cost'
-import { findIssues } from '../lib/layout'
+import { WALKWAY } from '../data/room'
+import { findIssues, findWalkwayIssues } from '../lib/layout'
 import { useStore, type Item } from '../store'
+import { Brief } from './Brief'
 
 function Swatches({ colors, value, onPick, label }: { colors: string[]; value: string; onPick: (c: string) => void; label: string }) {
   return (
@@ -62,12 +64,16 @@ export function Panel() {
   const { items, wall, floor } = useStore((s) => s.design)
   const selected = useStore((s) => s.selected), city = useStore((s) => s.city)
   const { select, add, edit } = useStore.getState()
-  const issues = findIssues(items)
+  const issues = findIssues(items), mm = Math.round(WALKWAY * 1000)
+  const { unreachable, wayThrough } = findWalkwayIssues(items)
+  for (const id of unreachable) (issues[id] ??= []).push(`No ${mm} mm walkway to its front`)
   return (
     <aside>
       <Cost />
+      <Brief />
       <section>
         <h2>In this room</h2>
+        {!wayThrough && <p className="issue">The way from the main door to the dining area is narrower than {mm} mm</p>}
         <ul className="items">
           {items.map((i) => (
             <li key={i.id} className={selected === i.id ? 'open' : ''}>

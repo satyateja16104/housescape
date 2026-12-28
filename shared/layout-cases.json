@@ -1,0 +1,37 @@
+[
+  {
+    "name": "starter layout",
+    "items": [["sofa", 0.425, 2.0, 90], ["armchair", 1.75, 0.62, 0], ["coffeeTable", 1.55, 2.1, 90], ["tvUnit", 3.475, 1.4, -90], ["bookshelf", 2.02, 3.91, 180], ["rug", 1.6, 2.05, 90], ["lamp", 0.25, 0.55, 0], ["plant", 3.4, 0.3, 0], ["curtains", 1.575, 0.08, 0]],
+    "issues": {}, "unreachable": [], "wayThrough": true
+  },
+  {
+    "name": "overlap, but not with the rug",
+    "items": [["sofa", 1.5, 1.5, 0], ["coffeeTable", 1.5, 1.8, 0], ["rug", 1.5, 1.5, 0]],
+    "issues": { "sofa": ["Overlaps the coffee table"], "coffeeTable": ["Overlaps the 3-seat sofa"] }, "unreachable": [], "wayThrough": true
+  },
+  {
+    "name": "blocks the door",
+    "items": [["plant", 3.0, 2.8, 0]],
+    "issues": { "plant": ["Blocks the main door"] }, "unreachable": [], "wayThrough": false
+  },
+  {
+    "name": "outside the room",
+    "items": [["lamp", 0.1, 1.0, 0]],
+    "issues": { "lamp": ["Outside the room"] }, "unreachable": [], "wayThrough": true
+  },
+  {
+    "name": "sofa and TV unit in a line across the room",
+    "items": [["sofa", 2.03, 3.0, 90], ["tvUnit", 2.03, 1.1, 90]],
+    "issues": {}, "unreachable": [], "wayThrough": false
+  },
+  {
+    "name": "bookshelf that faces the wall",
+    "items": [["bookshelf", 0.6, 0.15, 180]],
+    "issues": {}, "unreachable": ["bookshelf"], "wayThrough": true
+  },
+  {
+    "name": "armchair boxed in behind the sofa",
+    "items": [["armchair", 0.4, 0.4, 0], ["sofa", 1.05, 1.5, 0]],
+    "issues": {}, "unreachable": ["armchair"], "wayThrough": true
+  }
+]

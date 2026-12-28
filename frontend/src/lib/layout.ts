@@ -1,5 +1,5 @@
 import { CATALOGUE } from '../data/catalogue'
-import { KEEP_CLEAR, ROOM } from '../data/room'
+import { KEEP_CLEAR, ROOM, WALKWAY } from '../data/room'
 import type { Item } from '../store'
 
 type Placed = Pick<Item, 'type' | 'x' | 'z' | 'rot'>
@@ -90,4 +90,48 @@ export function findSpot(type: Item['type'], items: Item[]): { x: number; z: num
       }
     }
   return { x: ROOM.w / 2, z: ROOM.d / 2, rot: 0 }
+}
+
+const CELL = 0.025 // walkway grid, metres
+const REACH = 0.6 // standing this close to the front of an item counts as reaching it
+
+/**
+ * Where can a person who needs WALKWAY metres of width get to from the main door?
+ * backend/app/design_checks.py has the same rule; shared/layout-cases.json tests both.
+ */
+export function findWalkwayIssues(items: Item[]): { unreachable: string[]; wayThrough: boolean } {
+  const r = WALKWAY / 2 - 1e-6
+  const boxes = items.filter((i) => !CATALOGUE[i.type].flat).map((i) => {
+    const [w, d] = CATALOGUE[i.type].size
+    return { i, w: w / 2, d: d / 2, c: Math.cos(i.rot * RAD), s: Math.sin(i.rot * RAD) }
+  })
+  // the point in the item's own axes, where +z is its front
+  const local = (b: (typeof boxes)[number], x: number, z: number): Point => {
+    const dx = x - b.i.x, dz = z - b.i.z
+    return [dx * b.c - dz * b.s, dx * b.s + dz * b.c]
+  }
+  const nx = Math.round(ROOM.w / CELL) + 1, nz = Math.round(ROOM.d / CELL) + 1
+  const free = (n: number) => {
+    const x = (n % nx) * CELL, z = Math.floor(n / nx) * CELL
+    if (x < r || z < r || x > ROOM.w - r || z > ROOM.d - r) return false
+    return boxes.every((b) => {
+      const [u, v] = local(b, x, z)
+      return Math.hypot(Math.max(0, Math.abs(u) - b.w), Math.max(0, Math.abs(v) - b.d)) >= r
+    })
+  }
+  const [door, dining] = KEEP_CLEAR.map(({ rect: k }) =>
+    Math.round((k.z0 + k.z1) / 2 / CELL) * nx + Math.round((k.x0 + k.x1) / 2 / CELL))
+  const seen = new Uint8Array(nx * nz), walk: number[] = []
+  const visit = (n: number) => { if (!seen[n]) { seen[n] = 1; if (free(n)) walk.push(n) } }
+  visit(door)
+  for (let k = 0; k < walk.length; k++) for (const step of [1, -1, nx, -nx]) visit(walk[k] + step)
+
+  const reached = (b: (typeof boxes)[number]) => walk.some((n) => {
+    const [u, v] = local(b, (n % nx) * CELL, Math.floor(n / nx) * CELL)
+    return v > b.d && Math.hypot(Math.max(0, Math.abs(u) - b.w), v - b.d) <= REACH
+  })
+  return {
+    unreachable: boxes.filter((b) => CATALOGUE[b.i.type].reach && !reached(b)).map((b) => b.i.id),
+    wayThrough: walk.includes(dining),
+  }
 }
