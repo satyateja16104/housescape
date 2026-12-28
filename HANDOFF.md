@@ -1,6 +1,6 @@
 # Housescape: handoff
 
-Written 27 December 2026, at the end of build step 2. Read this first, then `REQUIREMENTS.md` (scope and build order). `REQUIREMENTS-v1.md` is an older, larger scope: ignore it.
+Updated 28 December 2026, at the end of build step 3. Read this first, then `REQUIREMENTS.md` (scope and build order). `REQUIREMENTS-v1.md` is an older, larger scope: ignore it.
 
 ## The project in short
 
@@ -14,7 +14,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - Any Indian city: one base price list and a city factor.
 - No designer listings, sponsorship or photo-quality rendering.
 - **Floor-plan upload is required**, built last (step 6). Users pick a sample home until then.
-- **AI provider: start with the Gemini free tier, and keep it swappable** (see "Next").
+- **AI provider: start with the Gemini free tier, and keep it swappable** (`backend/app/ai_provider.py`).
 - The app will be hosted publicly, so a local Ollama model is for development only.
 - Realistic look with warm colours matters to the user.
 
@@ -24,8 +24,9 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 |---|---|
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
-| 3. Whole flat and chat editing | In progress: parts 1 to 5 of 6 built |
-| 4 to 6 | Not started |
+| 3. Whole flat and chat editing | Done: 5 of 5 flat briefs and 5 of 5 chat requests pass |
+| 4. Login, versions, sharing, background jobs | **Next** |
+| 5 and 6 | Not started |
 
 ### What works
 - An invented 2BHK: living room, dining area, kitchen and two bedrooms, furnished. Two bathrooms are shown but not furnished.
@@ -39,7 +40,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 
 ### Checked
 - 36 frontend tests and 125 backend tests pass; the production build passes.
-- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over. No console errors.
+- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo. No console errors.
 
 ### Not checked, or open
 1. **Speed** on the Iris Xe, everything Premium, measured per frame on 28 December 2026: 17 ms for one room, 23 ms for the whole flat, 23 to 27 ms walking (the target of 30 fps allows 33 ms). Shadows are only worked out when the design changes; keep that.
@@ -124,7 +125,16 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 - Keep `CLAUDE.md` and the flat's own files (`index.html`, `layout.html`, `Satya_Flat.skp`) out of the repo. They sit one folder up.
 - **Never put the user's real home measurements in the repo.** Use invented sizes for every room.
 
-## Next: step 3, whole flat and chat editing
+## Next: step 4, login, versions, sharing and background jobs
+
+Finished when a design survives a refresh and can be shared. The requirements are JB-1 to JB-4 and AC-1 to AC-5 in `REQUIREMENTS.md`; the database and login are planned on Supabase.
+
+- The user has to create the Supabase project and any Google login keys, and put the keys in the `.env` files. Never commit them.
+- Today the design is only in the browser's localStorage, and `/api/design` and `/api/edit` answer in one request without login. Neither has a limit per user (AC-5): do not host them publicly before that.
+- A design takes 5 to 40 s, and longer with retries, which is why it becomes a background job with live progress.
+- The design is plain data (`Design` in `frontend/src/store.ts`), so a saved version can be that JSON with budget and city.
+
+## Step 3, whole flat and chat editing (done)
 
 Finished when Rs 8 lakh and Rs 18 lakh give clearly different designs for the same flat, both within budget and passing every rule, and when chat edits show the changes and the cost difference before the user accepts.
 
@@ -139,7 +149,7 @@ One pull request per part:
 | 3 | About 8 new items: double and single bed, bedside table, wardrobe, desk with chair, dining set, kitchen units, shoe cabinet | Each has 3 looks and fits its room | Built, 9 items |
 | 4 | Design agent for the whole flat | 5 flat briefs pass, including Rs 8 lakh and Rs 18 lakh | Built |
 | 5 | Chat editing | 5 test requests pass, including "1 lakh cheaper, but keep the sofa" | Built |
-| 6 | Rerun everything, update these notes | All tests and briefs pass | **Next** |
+| 6 | Rerun everything, update these notes | All tests and briefs pass | Done |
 
 Decisions:
 - Each item belongs to one room, with positions measured from that room's corner.
@@ -179,7 +189,9 @@ Notes from part 5, 28 December 2026, same model. All 5 requests pass on the firs
 - Problems that were in the flat before the request do not make an edit fail.
 - When a request cannot be met in 3 tries, the nearest edit is offered with what is wrong, and can still be accepted.
 - An edit can no longer be accepted once the flat has changed since the request.
-- The local backup AI has not been tried with chat edits.
+- The local backup AI (`qwen3.5:4b`), one run each on 28 December 2026: the Rs 8 lakh flat brief passed on the first try in 153 s. **"1 lakh cheaper, but keep the sofa" failed** after 3 tries and 266 s: it lowered the sofa and removed the kitchen counter and both beds. The checks caught the sofa, so the app says so instead of hiding it, but the edit can still be accepted. Use the backup for briefs; do not rely on it for chat edits.
+
+Part 6, the rerun on merged `main`, 28 December 2026: 125 backend and 36 frontend tests, the build, 5 of 5 flat briefs and 5 of 5 chat requests passed, each on the first try. The impossible brief was run again after a Google error 503. Rs 8 lakh gave Rs 6.4 lakh, mostly Comfort; Rs 18 lakh gave Rs 11.7 lakh, with Premium for the main furniture. The amounts change a little from run to run.
 
 ## Notes from step 2
 
@@ -203,4 +215,3 @@ How it works, and choices made:
 - If the must-haves cost too much even at Basic, the loop stops and says the least amount needed.
 - The city is not sent to the AI, only the prices for it. Requests use `store=False`.
 - The solver keeps an L-shaped path empty from a room's first entry to each other entry, and picks the L itself. `design_checks.py` still has the last word.
-- There is no limit per user yet (AC-5, step 4). Do not host the endpoint publicly before that.

@@ -2,7 +2,7 @@
 
 *Visualize your home*
 
-Draft 2, 27 December 2026. Planning only; not built yet. The earlier, larger scope is in `REQUIREMENTS-v1.md`.
+Draft 2, 27 December 2026. What is built so far is in `HANDOFF.md`. The earlier, larger scope is in `REQUIREMENTS-v1.md`.
 
 ## 1. Goal
 
