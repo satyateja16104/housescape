@@ -5,7 +5,7 @@ import { entries, FURNISHED, LIVING, roomById, ROOMS, windowSpot } from './data/
 import { cityFactor, inr, flatPrice, itemPrice, paintPrice, roomPrice } from './lib/cost'
 import { canStand, roomAt } from './lib/walking'
 import { corners, findIssues, findSpot, findWalkwayIssues, placeInRoom } from './lib/layout'
-import { STARTER, useStore, type Item } from './store'
+import { itemsIn, STARTER, useStore, type Item } from './store'
 
 const item = (type: Item['type'], x: number, z: number, rot = 0, id: string = type): Item =>
   ({ id, room: 'living', type, level: 'comfort', color: '#fff', x, z, rot })
@@ -41,7 +41,13 @@ describe('layout', () => {
     expect(Math.max(...c.map((p) => p[1]))).toBeCloseTo(3.05)
     expect(c[0][0]).toBeCloseTo(0.575) // the back faces the left wall
   })
-  it('starts with a layout that has no problems', () => expect(findIssues(LIVING, STARTER.items)).toEqual({}))
+  it('starts with a layout that has no problems', () => {
+    for (const r of FURNISHED) {
+      const items = itemsIn(STARTER.items, r.id)
+      expect(items.length).toBeGreaterThan(1)
+      expect(findIssues(r, items)).toEqual({}); expect(findWalkwayIssues(r, items)).toEqual({ unreachable: [], blocked: [] })
+    }
+  })
   it('reports overlaps on both items, but not for rugs', () => {
     const r = findIssues(LIVING, [item('sofa', 1.5, 1.5), item('coffeeTable', 1.5, 1.8), item('rug', 1.5, 1.5)])
     expect(Object.keys(r).sort()).toEqual(['coffeeTable', 'sofa'])
@@ -79,10 +85,13 @@ describe('layout', () => {
         }
       }
   })
-  it('finds a free spot in an empty room for every item', () => {
-    for (const type of ITEM_TYPES) expect(findIssues(LIVING, [{ ...item(type, 0, 0), ...findSpot(LIVING, type, []) }])).toEqual({})
+  it('finds a free spot for every item in an empty room of each kind it is for', () => {
+    for (const type of ITEM_TYPES) for (const r of FURNISHED.filter((f) => CATALOGUE[type].rooms.includes(f.kind)))
+      expect(findIssues(r, [{ ...item(type, 0, 0), ...findSpot(r, type, []) }])).toEqual({})
   })
 })
+
+const starter = (type: Item['type']) => STARTER.items.find((i) => i.type === type)!.id
 
 describe('store', () => {
   beforeEach(() => useStore.setState({ design: STARTER, past: [], future: [], selected: null, dragging: false }))
@@ -94,22 +103,22 @@ describe('store', () => {
     s().redo(); expect(s().design.items).toHaveLength(STARTER.items.length + 1)
   })
   it('treats a drag as one undo step', () => {
-    s().startDrag('living-coffeeTable')
+    s().startDrag(starter('coffeeTable'))
     for (let i = 0; i < 20; i++) s().dragTo(1.5 + i / 50, 1.5)
     s().endDrag()
     expect(s().past).toHaveLength(1)
     s().undo(); expect(s().design).toBe(STARTER)
   })
   it('adds no undo step for a plain click', () => {
-    s().startDrag('living-sofa'); s().endDrag()
+    s().startDrag(starter('sofa')); s().endDrag()
     expect(s().past).toHaveLength(0)
   })
   it('does not move fixed items', () => {
-    s().startDrag('living-curtains'); s().dragTo(2, 2); s().endDrag(); s().rotate('living-curtains', 90)
+    s().startDrag(starter('curtains')); s().dragTo(2, 2); s().endDrag(); s().rotate(starter('curtains'), 90)
     expect(s().design).toBe(STARTER)
   })
   it('clears redo after a new edit', () => {
-    s().rotate('living-sofa', 90); s().undo(); s().rotate('living-sofa', 15)
+    s().rotate(starter('sofa'), 90); s().undo(); s().rotate(starter('sofa'), 15)
     expect(s().future).toHaveLength(0)
   })
 })
@@ -150,5 +159,5 @@ describe('rooms', () => {
     s().finish({ floor: 'walnut' })
     expect(s().design.finishes.bedroom1.floor).toBe('walnut'); expect(s().design.finishes.living.floor).toBe('oak')
   })
-  it('follows the selected item to its room', () => { s().select('living-sofa'); expect(s().room).toBe('living') })
+  it('follows the selected item to its room', () => { s().select(starter('sofa')); expect(s().room).toBe('living') })
 })

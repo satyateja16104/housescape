@@ -6,9 +6,15 @@ from .design_checks import walkway_issues
 from .flat import WALKWAY, Entry, Room
 
 SIDE = {0: "N", 90: "W", 180: "S", 270: "E"}  # the wall behind an item at each turn
-BACK_TO_WALL = {"sofa", "tvUnit", "bookshelf"}
+BACK_TO_WALL = {
+    "sofa", "tvUnit", "bookshelf", "doubleBed", "singleBed", "bedsideTable", "wardrobe", "desk",
+    "kitchenCounter", "kitchenStorage", "shoeCabinet",
+}
 BESIDE_WALL = {"sideTable", "lamp", "plant"}
-FRONT = {"sofa": 350, "armchair": 500, "bookshelf": 600, "tvUnit": 600}  # free depth in front
+FRONT = {  # free depth in front
+    "sofa": 350, "armchair": 500, "bookshelf": 600, "tvUnit": 600, "doubleBed": 500, "singleBed": 500, "wardrobe": 600,
+    "desk": 300, "diningSet": 300, "kitchenCounter": 700, "kitchenStorage": 700, "shoeCabinet": 500,
+}
 VIEW = 800  # width of the strip between sofa and TV that stays open
 SECONDS = 3.0
 FAR = 100_000  # beyond any room, in mm
@@ -28,7 +34,7 @@ class _Box:
 
 class _Item(_Box):
     def __init__(self, m: cp_model.CpModel, room: Room, id_: str, type_: str):
-        self.id, self.type = id_, type_
+        self.id, self.type, self.backed = id_, type_, type_ in BACK_TO_WALL
         w, d = mm(ITEMS[type_]["size"][0]), mm(ITEMS[type_]["size"][1])
         self.turn = {r: m.new_bool_var("") for r in SIDE}
         m.add_exactly_one(self.turn.values())
@@ -61,7 +67,7 @@ def _along_wall(m, room: Room, i: _Item, side: str, *when):
     m.add({"N": i.z0 == 0, "W": i.x0 == 0, "S": i.z1 == mm(room.d), "E": i.x1 == mm(room.w)}[side]).only_enforce_if(*when)
     a, b = (i.x0, i.x1) if side in "NS" else (i.z0, i.z1)
     for o in room.openings:
-        if o["side"] == side and i.type in BACK_TO_WALL and ITEMS[i.type]["size"][2] > o["sill"]:
+        if o["side"] == side and i.backed and ITEMS[i.type]["size"][2] > o["sill"]:
             before = m.new_bool_var("")
             m.add(b <= mm(o["from"])).only_enforce_if(*when, before)
             m.add(a >= mm(o["to"])).only_enforce_if(*when, before.Not())
@@ -109,6 +115,10 @@ def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: 
     for i in items:
         first.setdefault(i.type, i)
     sofa, tv, table = first.get("sofa"), first.get("tvUnit"), first.get("coffeeTable")
+    bed = first.get("doubleBed") or first.get("singleBed")
+    group = table or sofa  # what armchairs gather round
+    for i in items:
+        i.backed |= i.type == "armchair" and not group
     cost = [(-1_000_000 if i.id in must else -100_000) * i.on for i in items]  # placing items matters most
 
     yes = m.new_constant(1)
@@ -131,7 +141,7 @@ def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: 
         return v
 
     for i in items:
-        if i.type in BACK_TO_WALL:
+        if i.backed:
             for turn, side in SIDE.items():
                 _along_wall(m, room, i, side, i.turn[turn], i.on)
         if i.type in BESIDE_WALL:
@@ -186,14 +196,29 @@ def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: 
             m.add(off <= 600)
             cost.append(2 * off)
 
-    centre = table or sofa
+    if bed and tv:  # better if you can watch from the bed
+        facing = m.new_bool_var("")
+        for turn in SIDE:
+            m.add(bed.turn[turn] == tv.turn[(turn + 180) % 360]).only_enforce_if(facing, bed.on, tv.on)
+        cost.append(-3000 * facing)
+
+    seat = sofa or first.get("armchair")
+    way_in = _Box(mm(room.entries[0].x0), mm(room.entries[0].z0), mm(room.entries[0].x1), mm(room.entries[0].z1), yes)
+    middle = _Box(0, 0, width, depth, yes)
+    beside = {
+        "armchair": group, "sideTable": seat or bed, "lamp": seat or bed, "bedsideTable": bed,
+        "kitchenStorage": first.get("kitchenCounter"), "shoeCabinet": way_in, "diningSet": middle,
+    }
     for i in items:
-        near = {"armchair": centre, "sideTable": sofa or first.get("armchair"), "lamp": sofa or first.get("armchair")}.get(i.type)
+        near = beside.get(i.type)
         if not near:
             continue
+        if i.type == "bedsideTable":
+            for turn in SIDE:
+                m.add(i.turn[turn] == bed.turn[turn]).only_enforce_if(i.on, bed.on)
         on = both(i, near)
         cost += [_far(m, i.cx, near.cx, on), _far(m, i.cz, near.cz, on)]
-        if i.type == "armchair":  # prefers to face the seating group
+        if i.type == "armchair" and group:  # prefers to face the seating group
             faces = m.new_bool_var("")
             cost.append(-4000 * faces)
             for turn, ahead in {0: near.cz - i.cz, 180: i.cz - near.cz, 90: near.cx - i.cx, 270: i.cx - near.cx}.items():
@@ -203,16 +228,17 @@ def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: 
 
 
 def _rug(room: Room, placed: dict[str, dict]) -> dict | None:
-    """Under the coffee table, or in front of the sofa, or in the middle of the room. None if it does not fit."""
+    """Under the coffee table, in front of the sofa, at the foot of the bed, or in the middle of the room.
+    None if it does not fit."""
     w, d, _ = ITEMS["rug"]["size"]
     sofa, table = placed.get("sofa"), placed.get("coffeeTable")
     x, z, rot = room.w / 2, room.d / 2, 90 if room.d >= room.w else 0
     if table:
         x, z, rot = table["x"], table["z"], table["rot"]
-    elif sofa:
-        out = ITEMS["sofa"]["size"][1] / 2 + d / 2
-        dx, dz = {0: (0, 1), 90: (1, 0), 180: (0, -1), 270: (-1, 0)}[sofa["rot"]]
-        x, z, rot = sofa["x"] + dx * out, sofa["z"] + dz * out, sofa["rot"]
+    elif main := sofa or placed.get("doubleBed") or placed.get("singleBed"):
+        out = ITEMS[main["type"]]["size"][1] / 2 + (d / 2 if sofa else 0)  # half of it lies under a bed
+        dx, dz = {0: (0, 1), 90: (1, 0), 180: (0, -1), 270: (-1, 0)}[main["rot"]]
+        x, z, rot = main["x"] + dx * out, main["z"] + dz * out, main["rot"]
     hx, hz = (d / 2, w / 2) if rot in (90, 270) else (w / 2, d / 2)
     if 2 * hx > room.w or 2 * hz > room.d:
         return None

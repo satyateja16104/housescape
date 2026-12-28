@@ -14,7 +14,7 @@ from wanted_items import want
     ["sofa", "armchair", "coffeeTable", "tvUnit", "rug", "curtains", "lamp"],
     ["sofa", "tvUnit", "bookshelf", "armchair"],
     ["sofa", "armchair", "coffeeTable", "sideTable", "tvUnit", "bookshelf", "rug", "lamp", "plant", "curtains"],
-    *[[t] for t in ITEMS],
+    *[[t] for t, item in ITEMS.items() if "living" in item["rooms"]],
 ], ids=lambda t: "+".join(t))
 def test_places_everything_within_the_rules(types):
     placed, no_room = place(LIVING, want(*types), types)
@@ -35,16 +35,24 @@ def test_leaves_out_what_does_not_fit_and_keeps_must_haves():
 
 
 @pytest.mark.parametrize("room_id, types", [
-    ("dining", ["bookshelf", "sideTable", "plant", "curtains"]),
-    ("bedroom1", ["armchair", "sideTable", "bookshelf", "lamp", "rug", "curtains"]),
-    ("bedroom2", ["armchair", "bookshelf", "bookshelf", "lamp", "rug", "curtains"]),
-    ("kitchen", ["plant"]),
-])
+    ("living", ["sofa", "armchair", "coffeeTable", "tvUnit", "shoeCabinet", "rug", "curtains", "plant"]),
+    ("dining", ["diningSet"]),
+    ("dining", ["diningSet", "curtains", "plant"]),
+    ("kitchen", ["kitchenCounter", "kitchenStorage"]),
+    ("bedroom1", ["doubleBed", "bedsideTable", "bedsideTable", "wardrobe", "rug", "curtains"]),
+    ("bedroom1", ["doubleBed", "bedsideTable", "wardrobe", "lamp", "curtains", "plant"]),
+    ("bedroom2", ["singleBed", "bedsideTable", "wardrobe", "desk", "curtains", "rug"]),
+    ("bedroom2", ["doubleBed", "wardrobe", "curtains"]),
+], ids=lambda v: v if isinstance(v, str) else "+".join(v))
 def test_places_furniture_in_the_other_rooms(room_id, types):
     room = ROOMS[room_id]
     placed, no_room = place(room, want(*types), types)
     assert no_room == []
     assert check_design(room, placed, types, 10**8, "Pune") == []
+    spot = {i["type"]: i for i in placed}
+    if "bedsideTable" in spot:  # beside the head of the bed
+        bed = spot.get("doubleBed") or spot["singleBed"]
+        assert spot["bedsideTable"]["rot"] == bed["rot"]
 
 
 def test_leaves_out_items_larger_than_the_room():
@@ -58,3 +66,9 @@ def test_keeps_the_rug_inside_every_room(room):
     [rug], _ = place(room, want("rug"), [])
     c = corners(rug)
     assert c.min() >= -1e-9 and c[:, 0].max() <= room.w + 1e-9 and c[:, 1].max() <= room.d + 1e-9
+
+
+@pytest.mark.parametrize("type_", ITEMS)
+def test_every_item_fits_in_a_room_of_each_kind_it_is_for(type_):
+    for kind in ITEMS[type_]["rooms"]:
+        assert any(place(r, want(type_), [type_])[1] == [] for r in ROOMS.values() if r.kind == kind)

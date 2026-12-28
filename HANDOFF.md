@@ -24,27 +24,27 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 |---|---|
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done: 5 of 5 test briefs pass |
-| 3. Whole flat and chat editing | In progress: part 1 of 6 built |
+| 3. Whole flat and chat editing | In progress: parts 1 to 3 of 6 built |
 | 4 to 6 | Not started |
 
 ### What works
-- Living room with invented sizes, 4000 × 4400 mm, with window, main door and the opening to the dining area.
-- View from above (orbit) and walk inside (WASD or arrows, drag to look, blocked by furniture).
-- 10 item types at 3 price levels, each level with its own look.
+- An invented 2BHK: living room, dining area, kitchen and two bedrooms, furnished. Two bathrooms are shown but not furnished.
+- Three views: the whole flat with low walls, one room, and walking through every room (WASD or arrows, drag to look, blocked by furniture).
+- 19 item types at 3 price levels, each level with its own look.
 - Drag, turn, recolour, change level, add, remove, undo, redo, start over. Shortcuts: R, Shift+R, Delete, Esc, Ctrl+Z, Ctrl+Y.
 - Live total, budget bar, city factor, wall paint cost, wall and floor finishes.
 - Warnings for items that overlap, block the door or block the way through.
 - The design is saved in the browser (localStorage).
 
 ### Checked
-- 28 frontend tests and 72 backend tests pass; the production build passes.
+- 34 frontend tests and 97 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over. No console errors.
 
 ### Not checked, or open
-1. **Speed is not confirmed.** Walking measured 24–28 fps, but the browser pane was throttled at the time. Target is 30. Measure in a normal Chrome window. If it is slow, lower `dpr` or remove `N8AO` in `Scene.tsx`.
-2. Basic and Premium looks, the red warning outline, phone layout and keyboard shortcuts have not been looked at in the browser.
+1. **Speed** on the Iris Xe, everything Premium, measured per frame on 28 December 2026: 17 ms for one room, 23 ms for the whole flat, 23 to 27 ms walking (the target of 30 fps allows 33 ms). Shadows are only worked out when the design changes; keep that.
+2. The red warning outline, phone layout and keyboard shortcuts have not been looked at in the browser.
 3. **Furniture prices are placeholders.** Only the paint rate has a source (Livspace, from ₹18 per sq ft). Real prices need a source and date.
-4. Lint shows 5 warnings in `Scene.tsx` about changing the camera directly. That is normal for React Three Fiber.
+4. Lint shows 6 warnings about changing the camera and renderer directly. That is normal for React Three Fiber.
 5. The app is one 1.6 MB bundle (525 KB gzipped). Fine for now.
 
 ## Code map (`frontend/src`)
@@ -52,10 +52,16 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | File | Purpose |
 |---|---|
 | `data/flat.ts`, `data/catalogue.ts` | The JSON in `housescape/shared`, which the backend reads too, with types and values worked out from it |
-| `lib/cost.ts` | City factor and totals |
+| `data/starterDesign.ts` | The furniture a new visitor sees |
+| `lib/cost.ts` | City factor, and totals per room and for the flat |
+| `lib/walking.ts` | Where you can stand in the walk view |
 | `lib/layout.ts` | Overlap, fit and 700 mm walkway checks, snapping, finding a free spot |
 | `store.ts` | Design state, undo history, drag (Zustand) |
-| `scene/` | Three.js: `Scene` (lights, camera, controls), `Room`, `Furniture`, `materials` |
+| `scene/Scene.tsx` | Canvas, lights, which rooms to draw |
+| `scene/Room.tsx` | Walls, windows, doors and furniture of one room |
+| `scene/FurnitureItem.tsx` | Selecting and dragging an item |
+| `scene/OverviewCamera.tsx`, `scene/WalkCamera.tsx` | The two ways to look |
+| `scene/*Models.tsx`, `scene/ModelParts.tsx` | Furniture drawn in code, by room, and the shapes they share |
 | `ui/Panel.tsx`, `ui/Brief.tsx`, `App.tsx`, `index.css` | Panel, brief form, header, styles |
 | `housescape.test.ts` | Logic tests |
 
@@ -74,7 +80,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `run_test_briefs.py`, `test_briefs.json` | The 5 test briefs, run against the real AI |
 | `tests/` | Tests with a scripted AI; no key needed |
 
-Rules, solver and cost take a room as their first argument; the app and the agent still pass only the living room. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
+Rules, solver and cost take a room as their first argument. The agent still designs only the living room. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
 
 **Conventions:** metres; x runs right and z runs down the plan; an item's back faces -z at rotation 0; the design is plain data, and both the 3D view and the cost are calculated from it. Furniture models and textures are drawn in code, so there are no asset licences to track.
 
@@ -123,9 +129,9 @@ One pull request per part:
 | # | Build | Done when | State |
 |---|---|---|---|
 | 1 | Flat data; rules, solver and cost work on any room | Living room behaves as before; every empty room passes the walkway check | Built |
-| 2 | Whole flat in 3D: walk between rooms, pick a room, edit inside it | You can walk from the main door to every room; speed measured | **Next** |
-| 3 | About 8 new items: double and single bed, bedside table, wardrobe, desk with chair, dining set, kitchen units, shoe cabinet | Each has 3 looks and fits its room | |
-| 4 | Design agent for the whole flat | 5 flat briefs pass, including Rs 8 lakh and Rs 18 lakh | |
+| 2 | Whole flat in 3D: walk between rooms, pick a room, edit inside it | You can walk from the main door to every room; speed measured | Built |
+| 3 | About 8 new items: double and single bed, bedside table, wardrobe, desk with chair, dining set, kitchen units, shoe cabinet | Each has 3 looks and fits its room | Built, 9 items |
+| 4 | Design agent for the whole flat | 5 flat briefs pass, including Rs 8 lakh and Rs 18 lakh | **Next** |
 | 5 | Chat editing | 5 test requests pass, including "1 lakh cheaper, but keep the sofa" | |
 | 6 | Rerun everything, update these notes | All tests and briefs pass | |
 
@@ -135,11 +141,11 @@ Decisions:
 - Chat: the AI returns a list of changes (add, remove, swap, level, colour), never positions. Untouched furniture stays where it is. Code checks "keep the sofa" and "1 lakh cheaper". An accepted change is one undo step.
 - Not in this step: moving furniture by chat, chat that remembers earlier messages, real prices, false ceiling.
 
-For part 2:
-- Measure the speed before adding models (target 30 fps). If it is slow, draw only nearby rooms or remove `N8AO`.
-- `Scene.tsx`, `Room.tsx`, `store.ts` and `Panel.tsx` use `LIVING`. Items, wall colour and floor need a room.
-- `Room.tsx` draws a made-up space behind the dining gap; the real dining area replaces it.
-- The kitchen window wall is too short for the curtains, so do not offer them there.
+For part 4:
+- `design_agent.py` uses `LIVING` and offers the AI only living room items (`CHOICES`). `ui/Brief.tsx` replaces only the living room.
+- `rooms` in `catalogue.json` says which kinds of room an item suits. The panel follows it; the agent must too.
+- The starter flat costs about Rs 3.9 lakh in Basic, 7.4 in Comfort and 15.1 in Premium, so Rs 8 lakh and Rs 18 lakh leave room for different designs.
+- One room takes the solver up to 1 second here.
 
 ## Notes from step 2
 
