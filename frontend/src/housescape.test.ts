@@ -1,8 +1,9 @@
+import cases from '../../shared/layout-cases.json'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ITEM_TYPES } from './data/catalogue'
 import { ROOM } from './data/room'
 import { cityFactor, inr, itemPrice, paintPrice, totalPrice } from './lib/cost'
-import { corners, findIssues, findSpot, placeInRoom } from './lib/layout'
+import { corners, findIssues, findSpot, findWalkwayIssues, placeInRoom } from './lib/layout'
 import { STARTER, useStore, type Item } from './store'
 
 const item = (type: Item['type'], x: number, z: number, rot = 0, id: string = type): Item =>
@@ -45,6 +46,12 @@ describe('layout', () => {
   it('protects the door and the way through', () => {
     expect(findIssues([item('plant', 3, 3)]).plant).toEqual(['Blocks the main door'])
     expect(findIssues([item('plant', 0.5, 3.7)]).plant).toEqual(['Blocks the way to the dining area'])
+  })
+  // backend/tests runs the same cases, so the two versions of the rules cannot drift apart
+  it.each(cases)('agrees with the shared case: $name', (c) => {
+    const items = c.items.map(([type, x, z, rot]) => item(type as Item['type'], x as number, z as number, rot as number))
+    expect(findIssues(items)).toEqual(c.issues)
+    expect(findWalkwayIssues(items)).toEqual({ unreachable: c.unreachable, wayThrough: c.wayThrough })
   })
   it('keeps items inside the room', () => {
     for (const rot of [0, 15, 45, 90, 200])

@@ -26,7 +26,7 @@ h2 { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
 .swatches + h2 { margin-top: 20px; }
 .hint { position: absolute; left: 16px; bottom: 16px; max-width: calc(100% - 32px); padding: 6px 12px; border-radius: 8px; background: #ffffffe0; font-size: 14px; pointer-events: none; }
 
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 15px; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: var(--main); }
 button:disabled { color: #9aa3a4; cursor: default; }
@@ -46,6 +46,11 @@ button:disabled { color: #9aa3a4; cursor: default; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
 label { font-size: 14px; color: var(--soft); }
 input { width: 100%; min-height: 40px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 16px; }
+textarea { display: block; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; resize: vertical; }
+.primary { width: 100%; margin-top: 10px; border-color: var(--main); background: var(--main); color: #fff; font-weight: 600; }
+.primary:disabled { border-color: var(--line); background: var(--fill); }
+.answer { margin: 12px 0; }
+form + div .issue { padding-top: 10px; }
 .note { margin-top: 12px; font-size: 14px; color: var(--soft); }
 
 .items li + li { border-top: 1px solid var(--line); }

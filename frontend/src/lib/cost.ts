@@ -1,16 +1,12 @@
-import { CATALOGUE, PAINT_PER_SQFT } from '../data/catalogue'
+import { CATALOGUE, CITY_FACTORS, PAINT_PER_SQFT } from '../data/catalogue'
 import { WALL_AREA } from '../data/room'
 import type { Item } from '../store'
 
-// Hyderabad and Chennai are the base. A 2026 Magicbricks guide puts Mumbai and
-// Delhi 15-30% higher; 1.2 is our pick from the lower half of that range.
-const CITY_FACTOR: Record<string, number> = {
-  hyderabad: 1, chennai: 1, mumbai: 1.2, delhi: 1.2, 'new delhi': 1.2,
-}
-export const KNOWN_CITIES = ['Hyderabad', 'Chennai', 'Mumbai', 'Delhi']
+const CITY_FACTOR = Object.fromEntries(Object.entries(CITY_FACTORS).map(([city, f]) => [city.toLowerCase(), f]))
+export const KNOWN_CITIES = Object.keys(CITY_FACTORS)
 
 export function cityFactor(city: string) {
-  const factor = CITY_FACTOR[city.trim().toLowerCase()]
+  const factor: number | undefined = CITY_FACTOR[city.trim().toLowerCase()]
   return { factor: factor ?? 1, known: factor !== undefined }
 }
 

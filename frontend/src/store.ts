@@ -14,15 +14,15 @@ export const STARTER: Design = {
   wall: WALL_COLORS[0],
   floor: 'oak',
   items: [
-    make('sofa', 0.425, 2.0, 90),
-    make('armchair', 1.75, 0.62, 0, 1),
-    make('coffeeTable', 1.55, 2.1, 90),
-    make('tvUnit', 3.475, 1.4, -90),
-    make('bookshelf', 2.02, 3.91, 180),
-    make('rug', 1.6, 2.05, 90),
-    make('lamp', 0.25, 0.55, 0),
-    make('plant', 3.4, 0.3, 0),
-    make('curtains', 1.575, 0.08, 0),
+    make('sofa', 0.425, 2.05, 90),
+    make('armchair', 1.9, 0.65, 0, 1),
+    make('coffeeTable', 1.6, 2.15, 90),
+    make('tvUnit', 3.8, 1.5, -90),
+    make('bookshelf', 2.35, 4.25, 180),
+    make('rug', 1.65, 2.1, 90),
+    make('lamp', 0.25, 0.6, 0),
+    make('plant', 3.7, 0.35, 0),
+    { ...make('curtains', 0, 0, 0), ...CATALOGUE.curtains.fixed },
   ],
 }
 
@@ -114,6 +114,14 @@ export const useStore = create<State>()(
       select: (selected) => set({ selected }),
       set: (patch) => set(patch),
     }),
-    { name: 'housescape-room', version: 1, partialize: ({ design, budget, city }) => ({ design, budget, city }) },
+    {
+      name: 'housescape-room',
+      version: 2, // raise it when the room changes: saved furniture would no longer fit
+      partialize: ({ design, budget, city }) => ({ design, budget, city }),
+      migrate: (saved) => {
+        const { budget, city } = saved as Pick<State, 'budget' | 'city'>
+        return { design: STARTER, budget, city }
+      },
+    },
   ),
 )

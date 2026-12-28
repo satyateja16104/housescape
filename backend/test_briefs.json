@@ -1,0 +1,7 @@
+[
+  { "name": "easy", "brief": "A warm, cosy living room for a couple. We need a sofa, a TV unit and a coffee table, and we like plants.", "budget": 250000, "city": "Hyderabad", "must": ["sofa", "tvUnit", "coffeeTable", "plant"], "possible": true },
+  { "name": "tight budget", "brief": "First flat and very little money. Just a sofa, a TV unit and curtains, as cheap as possible.", "budget": 90000, "city": "Pune", "must": ["sofa", "tvUnit", "curtains"], "possible": true },
+  { "name": "reading, no TV", "brief": "We don't watch television, so no TV unit please. A reading room with two armchairs, a bookshelf, a floor lamp and a rug.", "budget": 180000, "city": "Chennai", "must": ["armchair", "armchair", "bookshelf", "lamp", "rug"], "avoid": ["tvUnit"], "possible": true },
+  { "name": "large budget", "brief": "An elegant, premium living room for hosting friends: sofa, armchair, coffee table, TV unit, rug, curtains and good lighting.", "budget": 500000, "city": "Mumbai", "must": ["sofa", "armchair", "coffeeTable", "tvUnit", "rug", "curtains", "lamp"], "possible": true },
+  { "name": "impossible budget", "brief": "I want a sofa, a TV unit, a bookshelf and an armchair.", "budget": 50000, "city": "Delhi", "must": ["sofa", "tvUnit", "bookshelf", "armchair"], "possible": false }
+]
