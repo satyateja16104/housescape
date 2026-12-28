@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { useShallow } from 'zustand/react/shallow'
 import { CATALOGUE, WALL_COLORS, type FloorId, type ItemType, type Level } from './data/catalogue'
-import { FURNISHED, LIVING, roomById, windowSpot } from './data/flat'
+import { FURNISHED, LIVING, roomById } from './data/flat'
+import { STARTER_ITEMS } from './data/starterDesign'
 import { findSpot, placeInRoom } from './lib/layout'
 
 /** x and z are measured from the corner of the item's room. */
@@ -11,22 +12,11 @@ export interface Finish { wall: string; floor: FloorId }
 export interface Design { items: Item[]; finishes: Record<string, Finish> }
 export type View = 'flat' | 'room' | 'walk'
 
-const make = (type: ItemType, x: number, z: number, rot: number, color = 0): Item => ({
-  id: `living-${type}`, room: 'living', type, level: 'comfort', color: CATALOGUE[type].colors[color], x, z, rot,
-})
 export const STARTER: Design = {
-  finishes: Object.fromEntries(FURNISHED.map((r) => [r.id, { wall: WALL_COLORS[0], floor: 'oak' }])),
-  items: [
-    make('sofa', 0.425, 2.05, 90),
-    make('armchair', 1.9, 0.65, 0, 1),
-    make('coffeeTable', 1.6, 2.15, 90),
-    make('tvUnit', 3.8, 1.5, -90),
-    make('bookshelf', 2.35, 4.25, 180),
-    make('rug', 1.65, 2.1, 90),
-    make('lamp', 0.25, 0.6, 0),
-    make('plant', 3.7, 0.35, 0),
-    { ...make('curtains', 0, 0, 0), ...windowSpot(LIVING, CATALOGUE.curtains.size) },
-  ],
+  finishes: Object.fromEntries(FURNISHED.map((r) => [r.id, { wall: WALL_COLORS[0], floor: r.kind === 'kitchen' ? 'marble' : 'oak' }])),
+  items: STARTER_ITEMS.map(([room, type, color, x, z, rot], n) => ({
+    id: `starter-${n}`, room, type, level: 'comfort', color: CATALOGUE[type].colors[color], x, z, rot,
+  })),
 }
 
 interface State {
@@ -132,7 +122,7 @@ export const useStore = create<State>()(
     }),
     {
       name: 'housescape-room',
-      version: 3, // raise it when the flat changes: saved furniture would no longer fit
+      version: 4, // raise it when the flat changes: saved furniture would no longer fit
       partialize: ({ design, budget, city }) => ({ design, budget, city }),
       migrate: (saved) => ({ design: STARTER, city: (saved as Pick<State, 'city'>).city }), // older budgets were for one room
     },

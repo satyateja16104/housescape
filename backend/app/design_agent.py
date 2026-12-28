@@ -14,7 +14,8 @@ from .placement_solver import place
 TRIES = 3
 MAX_ITEMS = 14  # more than fits in this room; keeps the solver quick
 
-ItemType = Literal[tuple(ITEMS)]
+CHOICES = {t: item for t, item in ITEMS.items() if LIVING.kind in item["rooms"]}
+ItemType = Literal[tuple(CHOICES)]
 
 
 class Needs(BaseModel):
@@ -56,7 +57,7 @@ Rules:
 def _prompt(brief: str, budget: int, city: str) -> str:
     catalogue = [
         {"type": t, "name": c["name"], "size_m": c["size"], "colors": c["colors"], "price": {lv: item_price(t, lv, city) for lv in LEVELS}}
-        for t, c in ITEMS.items()
+        for t, c in CHOICES.items()
     ]
     paint = paint_price(LIVING, city)
     return (

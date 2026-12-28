@@ -1,5 +1,6 @@
 // The data is in shared/catalogue.json because the backend reads it too.
 import data from '../../../shared/catalogue.json'
+import type { RoomKind } from './flat'
 
 export type Level = 'basic' | 'comfort' | 'premium'
 export type ItemType = keyof typeof data.items
@@ -7,6 +8,7 @@ export type FloorId = 'oak' | 'walnut' | 'marble'
 
 export interface CatalogueItem {
   name: string
+  rooms: RoomKind[] // where it makes sense
   size: [w: number, d: number, h: number] // metres; the back of the item is at -z
   price: Record<Level, number> // INR
   madeToOrder?: boolean // the city factor applies

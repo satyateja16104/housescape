@@ -4,8 +4,9 @@ import data from '../../../shared/flat.json'
 
 export type Side = 'N' | 'S' | 'E' | 'W'
 export interface Opening { side: Side; from: number; to: number; sill: number; head: number; type: 'window' | 'door' | 'gap'; leadsTo?: string }
+export type RoomKind = 'living' | 'dining' | 'kitchen' | 'bedroom' | 'bathroom'
 export interface RoomPlan {
-  id: string; name: string
+  id: string; kind: RoomKind; name: string
   x: number; z: number // inner top-left corner in the flat
   w: number; d: number
   furnished: boolean

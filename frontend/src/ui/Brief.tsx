@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { useStore, type Finish, type Item } from '../store'
+import { LIVING } from '../data/flat'
+import { flatPrice, roomPrice } from '../lib/cost'
+import { itemsIn, useStore, type Finish, type Item } from '../store'
 
 interface Answer { ok: boolean; design: { items: Omit<Item, 'room'>[] } & Finish; summary: string; problems: string[]; left_out: string[]; note: string | null; needs: { not_available: string[] } }
 
@@ -19,15 +21,17 @@ export function Brief() {
   const [answer, setAnswer] = useState<Answer | null>(null), [error, setError] = useState('')
 
   const submit = async () => {
-    const { budget, city, edit, select } = useStore.getState()
+    const { design, budget, city, edit, select, pickRoom } = useStore.getState()
+    const otherRooms = flatPrice(design.items, city) - roomPrice(LIVING, itemsIn(design.items, LIVING.id), city)
     setBusy(true); setError(''); setAnswer(null)
     try {
-      const a = await askForDesign(text.trim(), Math.round(budget), city)
+      const a = await askForDesign(text.trim(), Math.max(0, Math.round(budget - otherRooms)), city)
       select(null)
+      pickRoom(LIVING.id)
       const { items, wall, floor } = a.design
       edit((d) => ({ // one undo step brings the old room back
-        items: [...d.items.filter((i) => i.room !== 'living'), ...items.map((i) => ({ ...i, id: `living-${i.id}`, room: 'living' }))],
-        finishes: { ...d.finishes, living: { wall, floor } },
+        items: [...d.items.filter((i) => i.room !== LIVING.id), ...items.map((i) => ({ ...i, id: `living-${i.id}`, room: LIVING.id }))],
+        finishes: { ...d.finishes, [LIVING.id]: { wall, floor } },
       }))
       setAnswer(a)
     } catch (e) {
@@ -39,7 +43,7 @@ export function Brief() {
 
   return (
     <section>
-      <h2>Describe your room</h2>
+      <h2>Describe your living room</h2>
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <textarea id="brief" aria-label="What you need" rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="A cosy room for two, with a sofa, a TV unit and a place to read" />
@@ -56,7 +60,7 @@ export function Brief() {
           {answer.needs.not_available.length > 0 && <p className="note">Not in the catalogue: {answer.needs.not_available.join(', ')}.</p>}
         </>}
       </div>
-      <p className="note">Replaces the furniture in the room; Undo brings it back. Google may use this text to improve its products, so leave out names and addresses.</p>
+      <p className="note">Replaces the living room furniture, using what the other rooms leave of the budget. Undo brings it back. Google may use this text to improve its products, so leave out names and addresses.</p>
     </section>
   )
 }

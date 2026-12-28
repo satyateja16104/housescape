@@ -27,6 +27,7 @@ class Entry:
 @dataclass(frozen=True)
 class Room:
     id: str
+    kind: str  # living, dining, kitchen, bedroom or bathroom
     name: str
     x: float  # inner top-left corner in the flat
     z: float

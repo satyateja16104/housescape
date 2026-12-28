@@ -5,9 +5,9 @@ import * as THREE from 'three'
 import { HEIGHT, ROOMS, WALL, wallLength, type Opening, type RoomPlan, type Side } from '../data/flat'
 import { findIssues } from '../lib/layout'
 import { useRoomItems, useStore, type Finish, type View } from '../store'
-import { Box } from './Furniture'
 import { FurnitureItem } from './FurnitureItem'
 import { boxGeometry, floorMaterial, outsideMaterial } from './materials'
+import { Box } from './ModelParts'
 
 const SIDES: Side[] = ['N', 'W', 'E', 'S']
 const CUT = 1.1 // wall height when looking down at the whole flat

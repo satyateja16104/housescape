@@ -89,7 +89,8 @@ function RoomEditor({ room }: { room: RoomPlan }) {
   const selected = useStore((s) => s.selected), city = useStore((s) => s.city)
   const { select, add, finish } = useStore.getState()
   const { byItem, ofRoom } = useRoomIssues(room, items)
-  const canAdd = ITEM_TYPES.filter((t) => !CATALOGUE[t].atWindow || (windowSpot(room, CATALOGUE[t].size) && !items.some((i) => i.type === t)))
+  const canAdd = ITEM_TYPES.filter((t) => CATALOGUE[t].rooms.includes(room.kind)
+    && (!CATALOGUE[t].atWindow || (windowSpot(room, CATALOGUE[t].size) && !items.some((i) => i.type === t))))
   return (
     <>
       <section>
