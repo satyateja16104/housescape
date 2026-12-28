@@ -80,3 +80,4 @@ class Room:
 
 ROOMS: dict[str, Room] = {r["id"]: Room(**r) for r in _flat["rooms"]}
 LIVING = ROOMS["living"]
+FURNISHED = [r for r in ROOMS.values() if r.furnished]  # bathrooms cost nothing

@@ -1,7 +1,7 @@
 import pytest
 
 from app.catalogue import ITEMS
-from app.design_checks import check_design, corners, layout_issues
+from app.design_checks import check_room, corners, layout_issues
 from app.flat import LIVING, ROOMS
 from app.placement_solver import place
 from wanted_items import want
@@ -19,7 +19,7 @@ from wanted_items import want
 def test_places_everything_within_the_rules(types):
     placed, no_room = place(LIVING, want(*types), types)
     assert no_room == []
-    assert check_design(LIVING, placed, types, 10**8, "Pune") == []
+    assert check_room(LIVING, placed, types) == []
     spot = {i["type"]: i for i in placed}
     if {"sofa", "tvUnit"} <= spot.keys():  # they face each other
         assert (spot["sofa"]["rot"] - spot["tvUnit"]["rot"]) % 360 == 180
@@ -32,6 +32,12 @@ def test_leaves_out_what_does_not_fit_and_keeps_must_haves():
     assert no_room
     assert {"sofa", "tvUnit"} <= {i["type"] for i in placed}
     assert layout_issues(LIVING, placed) == {}
+
+
+def test_leaves_out_small_items_before_the_main_furniture():
+    placed, no_room = place(ROOMS["dining"], want("bookshelf", "shoeCabinet", "lamp", "plant", "diningSet"), [])
+    assert no_room
+    assert "diningSet" in {i["type"] for i in placed}
 
 
 @pytest.mark.parametrize("room_id, types", [
@@ -48,7 +54,7 @@ def test_places_furniture_in_the_other_rooms(room_id, types):
     room = ROOMS[room_id]
     placed, no_room = place(room, want(*types), types)
     assert no_room == []
-    assert check_design(room, placed, types, 10**8, "Pune") == []
+    assert check_room(room, placed, types) == []
     spot = {i["type"]: i for i in placed}
     if "bedsideTable" in spot:  # beside the head of the bed
         bed = spot.get("doubleBed") or spot["singleBed"]

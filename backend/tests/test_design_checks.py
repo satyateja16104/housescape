@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.design_checks import check_design, layout_issues, walkway_issues
+from app.design_checks import check_budget, check_room, layout_issues, walkway_issues
 from app.flat import LIVING, ROOMS
 from app.shared_files import SHARED
 
@@ -18,7 +18,8 @@ def test_rules_match_the_frontend(case):
 
 
 def test_budget_and_must_haves():
-    problems = check_design(LIVING, [], ["sofa", "armchair", "armchair"], 100, "Pune")
+    problems = check_room(LIVING, [], ["sofa", "armchair", "armchair"])
     assert "Missing must-have: 3-seat sofa" in problems
     assert "Missing must-have: Armchair x2" in problems
-    assert any("over the budget" in p for p in problems)
+    assert "over the budget" in check_budget([], 100, "Pune")[0]  # the paint alone costs more
+    assert check_budget([], 10**6, "Pune") == []
