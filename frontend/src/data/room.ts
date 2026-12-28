@@ -9,6 +9,8 @@ export const ROOM = data.room
 export const WALLS = data.walls as Wall[]
 /** Floor that must stay free of furniture: the main door first, then the way to the dining area. */
 export const KEEP_CLEAR: { label: string; rect: Rect }[] = data.keepClear
+/** The main door, on the E wall. */
+export const MAIN_DOOR = WALLS.flatMap((w) => w.openings).find((o) => o.type === 'door')!
 export const WALKWAY = data.walkway
 
 export const WALL_AREA = WALLS.reduce(

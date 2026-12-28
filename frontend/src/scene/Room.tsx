@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { FloorId } from '../data/catalogue'
-import { ROOM, WALLS, type Opening, type Wall } from '../data/room'
+import { MAIN_DOOR, ROOM, WALLS, type Opening, type Wall } from '../data/room'
 import { Box } from './Furniture'
 import { boxGeometry, floorMaterial, outsideMaterial } from './materials'
 
@@ -98,9 +98,10 @@ function Door({ o }: { o: Opening }) {
 
 /** Quarter circle showing where the main door opens. */
 function DoorSwing() {
+  const width = MAIN_DOOR.to - MAIN_DOOR.from
   return (
-    <mesh position={[W, 0.006, 3.76]} rotation-x={-Math.PI / 2}>
-      <ringGeometry args={[1.185, 1.2, 40, 1, Math.PI / 2, Math.PI / 2]} />
+    <mesh position={[W, 0.006, MAIN_DOOR.to]} rotation-x={-Math.PI / 2}>
+      <ringGeometry args={[width - 0.015, width, 40, 1, Math.PI / 2, Math.PI / 2]} />
       <meshBasicMaterial color="#6b5a4a" transparent opacity={0.55} />
     </mesh>
   )

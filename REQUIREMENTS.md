@@ -16,7 +16,7 @@ A deployed resume project for **full-stack roles with AI**.
 
 - One developer, spending as close to ₹0 as possible.
 - Laptop: i5, 16 GB RAM, Intel Iris Xe. No local AI models or GPU work.
-- First home: the existing 2BHK, already measured. Sample homes come before plan upload.
+- First home: a sample 2BHK with invented sizes, because the repo can be public. Sample homes come before plan upload.
 - Main users: a home buyer, and a recruiter who has about 2 minutes.
 
 ## 3. Scope

@@ -1,7 +1,7 @@
 [
   {
     "name": "starter layout",
-    "items": [["sofa", 0.425, 2.0, 90], ["armchair", 1.75, 0.62, 0], ["coffeeTable", 1.55, 2.1, 90], ["tvUnit", 3.475, 1.4, -90], ["bookshelf", 2.02, 3.91, 180], ["rug", 1.6, 2.05, 90], ["lamp", 0.25, 0.55, 0], ["plant", 3.4, 0.3, 0], ["curtains", 1.575, 0.08, 0]],
+    "items": [["sofa", 0.425, 2.05, 90], ["armchair", 1.9, 0.65, 0], ["coffeeTable", 1.6, 2.15, 90], ["tvUnit", 3.8, 1.5, -90], ["bookshelf", 2.35, 4.25, 180], ["rug", 1.65, 2.1, 90], ["lamp", 0.25, 0.6, 0], ["plant", 3.7, 0.35, 0], ["curtains", 1.9, 0.08, 0]],
     "issues": {}, "unreachable": [], "wayThrough": true
   },
   {
@@ -11,7 +11,7 @@
   },
   {
     "name": "blocks the door",
-    "items": [["plant", 3.0, 2.8, 0]],
+    "items": [["plant", 3.4, 3.1, 0]],
     "issues": { "plant": ["Blocks the main door"] }, "unreachable": [], "wayThrough": false
   },
   {
@@ -21,7 +21,7 @@
   },
   {
     "name": "sofa and TV unit in a line across the room",
-    "items": [["sofa", 2.03, 3.0, 90], ["tvUnit", 2.03, 1.1, 90]],
+    "items": [["sofa", 2.3, 3.35, 90], ["tvUnit", 2.3, 1.35, 90]],
     "issues": {}, "unreachable": [], "wayThrough": false
   },
   {

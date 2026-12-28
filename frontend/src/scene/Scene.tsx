@@ -113,7 +113,7 @@ function Walk() {
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera, el = gl.domElement, held = keys.current
     cam.fov = 66
-    cam.position.set(3.05, EYE, 3.55)
+    cam.position.set(W - 0.6, EYE, D - 0.5)
     cam.updateProjectionMatrix()
     let last: [number, number] | null = null
     const down = (e: PointerEvent) => { last = [e.clientX, e.clientY] }

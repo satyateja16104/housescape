@@ -28,7 +28,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 4 to 6 | Not started |
 
 ### What works
-- Living room at its measured size, 3675 × 4060 mm, with window, main door and the opening to the dining area.
+- Living room with invented sizes, 4000 × 4400 mm, with window, main door and the opening to the dining area.
 - View from above (orbit) and walk inside (WASD or arrows, drag to look, blocked by furniture).
 - 10 item types at 3 price levels, each level with its own look.
 - Drag, turn, recolour, change level, add, remove, undo, redo, start over. Shortcuts: R, Shift+R, Delete, Esc, Ctrl+Z, Ctrl+Y.
@@ -103,16 +103,16 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 
 ## Git
 
-- Repo: https://github.com/satyateja16104/housescape (private), branch `main`. The repository root is `Satya/housescape`.
+- Repo: https://github.com/satyateja16104/housescape (public when checked on 28 December 2026), branch `main`. The repository root is `Satya/housescape`.
 - Commits use the GitHub no-reply address, set in this repo only.
 - Git is at `C:\Program Files\Git\cmd\git.exe`; Node.js is in `C:\Program Files\nodejs`. A shell that was already open may not have them on its PATH.
 - Ask the user before pushing. If a push needs a sign-in, run it in the Terminal panel, because background shells cannot open the sign-in window.
-- Keep `CLAUDE.md` and the flat's own files (`index.html`, `layout.html`, `Satya_Flat.skp`) out of the repo. They sit one folder up. `layout.html` has the measurements for the other rooms, needed in step 3.
-- This room uses the user's real flat measurements. Check with them before making the repo public.
+- Keep `CLAUDE.md` and the flat's own files (`index.html`, `layout.html`, `Satya_Flat.skp`) out of the repo. They sit one folder up.
+- **Never put the user's real home measurements in the repo.** Use invented sizes for every room.
 
 ## Next: step 3, whole flat and chat editing
 
-See REQUIREMENTS.md, sections 5 and 11. `layout.html`, one folder up, has the measurements of the other rooms. The solver, checks and prompt handle one room today.
+See REQUIREMENTS.md, sections 5 and 11. Invent the sizes of the other rooms. The solver, checks and prompt handle one room today.
 
 ## Notes from step 2
 

@@ -15,7 +15,7 @@
     "rug": { "name": "Rug", "size": [2.0, 1.4, 0.02], "price": { "basic": 3000, "comfort": 9000, "premium": 25000 }, "flat": true, "colors": ["#e2d5c0", "#b9714f", "#8a9a8b", "#6f7f8c"] },
     "lamp": { "name": "Floor lamp", "size": [0.38, 0.38, 1.55], "price": { "basic": 2000, "comfort": 5000, "premium": 12000 }, "colors": ["#f3e6cd", "#d9a25f", "#a9b5a6"] },
     "plant": { "name": "Potted plant", "size": [0.4, 0.4, 1.1], "price": { "basic": 800, "comfort": 2000, "premium": 4500 }, "colors": ["#ece6da", "#b9714f", "#4d5356"] },
-    "curtains": { "name": "Curtains", "size": [2.6, 0.16, 2.4], "price": { "basic": 5000, "comfort": 12000, "premium": 28000 }, "flat": true, "fixed": { "x": 1.575, "z": 0.08, "rot": 0 }, "colors": ["#e9dfcd", "#c98f6b", "#9aa894", "#8ea0ab"] }
+    "curtains": { "name": "Curtains", "size": [2.6, 0.16, 2.4], "price": { "basic": 5000, "comfort": 12000, "premium": 28000 }, "flat": true, "fixed": { "x": 1.9, "z": 0.08, "rot": 0 }, "colors": ["#e9dfcd", "#c98f6b", "#9aa894", "#8ea0ab"] }
   },
   "wallColors": ["#f2ebdf", "#e6d3b8", "#c9cfbd", "#d9a98c", "#c5d0d4"],
   "floors": [
