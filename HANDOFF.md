@@ -24,7 +24,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 |---|---|
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
-| 3. Whole flat and chat editing | In progress: parts 1 to 4 of 6 built |
+| 3. Whole flat and chat editing | In progress: parts 1 to 5 of 6 built |
 | 4 to 6 | Not started |
 
 ### What works
@@ -33,11 +33,12 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - 19 item types at 3 price levels, each level with its own look.
 - Drag, turn, recolour, change level, add, remove, undo, redo, start over. Shortcuts: R, Shift+R, Delete, Esc, Ctrl+Z, Ctrl+Y.
 - Live total, budget bar, city factor, wall paint cost, wall and floor finishes.
+- Chat edits: ask for a change, see each change with its cost, then accept or reject.
 - Warnings for items that overlap, block the door or block the way through.
 - The design is saved in the browser (localStorage).
 
 ### Checked
-- 34 frontend tests and 108 backend tests pass; the production build passes.
+- 36 frontend tests and 125 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over. No console errors.
 
 ### Not checked, or open
@@ -52,8 +53,10 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | File | Purpose |
 |---|---|
 | `data/flat.ts`, `data/catalogue.ts` | The JSON in `housescape/shared`, which the backend reads too, with types and values worked out from it |
-| `data/starterDesign.ts` | The furniture a new visitor sees |
+| `data/starterDesign.ts` | The flat a new visitor sees, from `shared/starter-design.json`, which the backend's tests use too |
 | `lib/cost.ts` | City factor, and totals per room and for the flat |
+| `lib/changes.ts` | What differs between two designs, in words and rupees |
+| `lib/api.ts` | Requests to the backend |
 | `lib/walking.ts` | Where you can stand in the walk view |
 | `lib/layout.ts` | Overlap, fit and 700 mm walkway checks, snapping, finding a free spot |
 | `store.ts` | Design state, undo history, drag (Zustand) |
@@ -62,7 +65,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `scene/FurnitureItem.tsx` | Selecting and dragging an item |
 | `scene/OverviewCamera.tsx`, `scene/WalkCamera.tsx` | The two ways to look |
 | `scene/*Models.tsx`, `scene/ModelParts.tsx` | Furniture drawn in code, by room, and the shapes they share |
-| `ui/Panel.tsx`, `ui/Brief.tsx`, `App.tsx`, `index.css` | Panel, brief form, header, styles |
+| `ui/Panel.tsx`, `ui/Brief.tsx`, `ui/Chat.tsx`, `App.tsx`, `index.css` | Panel, brief form, chat edits, header, styles |
 | `housescape.test.ts` | Logic tests |
 
 ## Code map (`backend`)
@@ -71,13 +74,15 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 |---|---|
 | `app/ai_provider.py` | The only file that uses a provider SDK. `AI_PROVIDER` and `AI_MODEL` choose |
 | `app/design_agent.py` | Prompt, answer format per room, and the propose, place, check, fix loop (3 tries) for the whole flat |
-| `app/placement_solver.py` | OR-Tools placement, with style rules such as sofa facing TV |
+| `app/edit_agent.py` | Chat edits: prompt, answer format, applying and checking the changes (3 tries) |
+| `app/placement_solver.py` | OR-Tools placement, with style rules such as sofa facing TV. Can place new items around standing ones |
 | `app/design_checks.py` | The rules in REQUIREMENTS.md, section 6 |
 | `app/flat.py` | Rooms, doors, and the floor to keep clear in front of them |
 | `app/catalogue.py` | Items and prices |
 | `app/shared_files.py` | Path of the shared JSON |
-| `app/main.py` | `POST /api/design` with brief, budget, city |
+| `app/main.py` | `POST /api/design` (brief, budget, city) and `POST /api/edit` (request, design, room, budget, city) |
 | `run_test_briefs.py`, `test_briefs.json` | The 5 flat briefs, run against the real AI |
+| `run_test_edits.py` | The 5 chat requests, run against the real AI on the starter flat |
 | `tests/` | Tests with a scripted AI; no key needed |
 
 Rules and solver take a room as their first argument; the budget is checked for the whole flat. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
@@ -105,6 +110,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe run_test_briefs.py
+.\.venv\Scripts\python.exe run_test_edits.py
 ```
 
 For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 5173) and `housescape-api` (port 8000).
@@ -132,8 +138,8 @@ One pull request per part:
 | 2 | Whole flat in 3D: walk between rooms, pick a room, edit inside it | You can walk from the main door to every room; speed measured | Built |
 | 3 | About 8 new items: double and single bed, bedside table, wardrobe, desk with chair, dining set, kitchen units, shoe cabinet | Each has 3 looks and fits its room | Built, 9 items |
 | 4 | Design agent for the whole flat | 5 flat briefs pass, including Rs 8 lakh and Rs 18 lakh | Built |
-| 5 | Chat editing | 5 test requests pass, including "1 lakh cheaper, but keep the sofa" | **Next** |
-| 6 | Rerun everything, update these notes | All tests and briefs pass | |
+| 5 | Chat editing | 5 test requests pass, including "1 lakh cheaper, but keep the sofa" | Built |
+| 6 | Rerun everything, update these notes | All tests and briefs pass | **Next** |
 
 Decisions:
 - Each item belongs to one room, with positions measured from that room's corner.
@@ -156,7 +162,24 @@ Notes from part 4, 28 December 2026, `gemini-3.5-flash-lite`:
 - One answer covers every room. Later tries ask only for the rooms that failed, or for all of them when the flat is over budget.
 - Left to choose, the AI stayed at Comfort even with Rs 18 lakh. `_suggested_level` works out the best level that typical rooms can afford, and the prompt passes it on.
 - When a room is too full, the solver keeps must-haves first, then larger furniture.
-- A brief always replaces every room. Changing one room only is for part 5 (chat).
+- A brief always replaces every room. To change one room only, use chat.
+
+Notes from part 5, 28 December 2026, same model. All 5 requests pass on the first try, in 4 to 10 s, or about 40 s when Google is busy (it often was, with error 503, so some needed a rerun):
+
+| Request | Result, from Rs 7.4 lakh |
+|---|---|
+| 1 lakh cheaper, but keep the sofa | Rs 1.2 to 1.4 lakh cheaper, by lowering levels |
+| Swap the bookshelf for a shoe cabinet | Only that |
+| Sofa to Premium, living room walls green | Only that |
+| Everything to Premium, budget Rs 9 lakh | Stops just under Rs 9 lakh and says how many upgrades do not fit |
+| A swimming pool, and move the sofa | Changes nothing and says why |
+
+- The AI cannot add up: asked for 1 lakh, it first saved 2.5. Now it lists steps, best first, and code makes only as many as the amount needs or the budget allows.
+- The steps count only when the goal is to save money or to upgrade many items. Without that rule, "make the sofa premium" once upgraded other things too.
+- Problems that were in the flat before the request do not make an edit fail.
+- When a request cannot be met in 3 tries, the nearest edit is offered with what is wrong, and can still be accepted.
+- An edit can no longer be accepted once the flat has changed since the request.
+- The local backup AI has not been tried with chat edits.
 
 ## Notes from step 2
 

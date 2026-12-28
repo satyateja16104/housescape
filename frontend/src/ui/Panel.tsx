@@ -5,6 +5,7 @@ import { cityFactor, flatPrice, inr, itemPrice, KNOWN_CITIES, paintPrice, roomPr
 import { findIssues, findWalkwayIssues } from '../lib/layout'
 import { useRoomItems, useStore, type Item } from '../store'
 import { Brief } from './Brief'
+import { Chat } from './Chat'
 
 const MM = Math.round(WALKWAY * 1000)
 
@@ -133,6 +134,7 @@ export function Panel() {
     <aside>
       <Cost />
       <Brief />
+      <Chat />
       <section>
         <h2>Rooms</h2>
         <div className="rooms">{FURNISHED.map((r) => <RoomButton key={r.id} room={r} />)}</div>

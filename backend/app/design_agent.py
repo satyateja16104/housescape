@@ -77,17 +77,21 @@ def _suggested_level(budget: int, city: str) -> str:
     return LEVELS[0]
 
 
-def _prompt(brief: str, budget: int, city: str) -> str:
+def catalogue_and_rooms(city: str) -> str:
+    """What the AI may choose from, and where it can go."""
     catalogue = [
         {"type": t, "name": c["name"], "rooms": c["rooms"], "size_m": c["size"], "colors": c["colors"],
          "price": {lv: item_price(t, lv, city) for lv in LEVELS}}
         for t, c in ITEMS.items()
     ]
     rooms = [{"id": r.id, "name": r.name, "kind": r.kind, "size_m": [r.w, r.d]} for r in FURNISHED]
+    return f"Catalogue (INR):\n{json.dumps(catalogue)}\n\nRooms:\n{json.dumps(rooms)}\n\n"
+
+
+def _prompt(brief: str, budget: int, city: str) -> str:
     paint = flat_price([], city)
     return (
-        f"Catalogue (INR):\n{json.dumps(catalogue)}\n\n"
-        f"Rooms:\n{json.dumps(rooms)}\n\n"
+        f"{catalogue_and_rooms(city)}"
         f"Budget: {inr(budget)}. Wall paint takes {inr(paint)}, so {inr(max(0, budget - paint))} is available for items. "
         f"Suggested level: {_suggested_level(budget, city)}.\n\n"
         f"Brief:\n<brief>\n{brief}\n</brief>"
