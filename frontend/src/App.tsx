@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { roomById } from './data/flat'
 import { Scene } from './scene/Scene'
 import { useStore, type View } from './store'
+import { Login } from './ui/Login'
 import { Panel } from './ui/Panel'
 
 function useShortcuts() {
@@ -51,6 +52,7 @@ export default function App() {
             <button onClick={undo} disabled={!canUndo}>Undo</button>
             <button onClick={redo} disabled={!canRedo}>Redo</button>
             <button onClick={reset}>Start over</button>
+            <Login />
           </div>
         </header>
         <p className="hint">{HINTS[view]}</p>

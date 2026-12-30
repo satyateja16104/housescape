@@ -25,7 +25,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
 | 3. Whole flat and chat editing | Done: 5 of 5 flat briefs and 5 of 5 chat requests pass |
-| 4. Login, versions, sharing, background jobs | **Next**: planned in 6 parts, waiting for the Supabase setup |
+| 4. Login, versions, sharing, background jobs | In progress: part 1 of 6 built |
 | 5 and 6 | Not started |
 
 ### What works
@@ -39,8 +39,8 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - The design is saved in the browser (localStorage).
 
 ### Checked
-- 36 frontend tests and 125 backend tests pass; the production build passes.
-- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo. No console errors.
+- 36 frontend tests and 146 backend tests pass; the production build passes.
+- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout. No console errors.
 
 ### Not checked, or open
 1. **Speed** on the Iris Xe, everything Premium, measured per frame on 28 December 2026: 17 ms for one room, 23 ms for the whole flat, 23 to 27 ms walking (the target of 30 fps allows 33 ms). Shadows are only worked out when the design changes; keep that.
@@ -57,7 +57,8 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `data/starterDesign.ts` | The flat a new visitor sees, from `shared/starter-design.json`, which the backend's tests use too |
 | `lib/cost.ts` | City factor, and totals per room and for the flat |
 | `lib/changes.ts` | What differs between two designs, in words and rupees |
-| `lib/api.ts` | Requests to the backend |
+| `lib/api.ts` | Requests to the backend, with the login token |
+| `lib/login.ts`, `ui/Login.tsx` | Google login through Supabase, and its buttons |
 | `lib/walking.ts` | Where you can stand in the walk view |
 | `lib/layout.ts` | Overlap, fit and 700 mm walkway checks, snapping, finding a free spot |
 | `store.ts` | Design state, undo history, drag (Zustand) |
@@ -81,6 +82,8 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `app/flat.py` | Rooms, doors, and the floor to keep clear in front of them |
 | `app/catalogue.py` | Items and prices |
 | `app/shared_files.py` | Path of the shared JSON |
+| `app/login.py` | Checks the login token with Supabase's public keys |
+| `migrate.py`, `migrations/` | The tables, as numbered SQL files, and the script that runs them |
 | `app/main.py` | `POST /api/design` (brief, budget, city) and `POST /api/edit` (request, design, room, budget, city) |
 | `run_test_briefs.py`, `test_briefs.json` | The 5 flat briefs, run against the real AI |
 | `run_test_edits.py` | The 5 chat requests, run against the real AI on the starter flat |
@@ -127,15 +130,15 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 
 ## Next: step 4, login, versions, sharing and background jobs
 
-Planned on 28 December 2026; nothing is built. Finished when a design survives a refresh and can be shared. It covers JB-1 to JB-4 and AC-1 to AC-5 in `REQUIREMENTS.md`.
+Planned on 28 December 2026. Finished when a design survives a refresh and can be shared. It covers JB-1 to JB-4 and AC-1 to AC-5 in `REQUIREMENTS.md`.
 
-Before part 1 the user has to follow `SUPABASE_SETUP.md` (about 30 minutes, free).
+The user has done `SUPABASE_SETUP.md`: two Supabase projects, and Google login.
 
 One pull request per part:
 
 | # | Build | Done when | State |
 |---|---|---|---|
-| 1 | Tables, login button, login check in the backend (AC-1) | You can log in with Google and out again. The backend refuses a missing, expired or forged token | |
+| 1 | Tables, login button, login check in the backend (AC-1) | You can log in with Google and out again. The backend refuses a missing, expired or forged token | Built |
 | 2 | Projects and saved versions (AC-2, AC-3) | Save, reopen on another browser, restore as one undo step. A test shows that one user cannot read or change another's project | |
 | 3 | Briefs and chat edits as background jobs, with a daily limit (JB-1, JB-4, AC-5) | A job finishes with the browser closed. A failed job can be tried again. The request over the limit is refused with a clear message | |
 | 4 | Live progress (JB-2, JB-3) | The steps show as they happen, and a refresh in the middle shows the current step and then the result | |
@@ -147,7 +150,8 @@ If time runs short, cut part 5 first, then part 2 (`REQUIREMENTS.md`, section 12
 ### Decisions
 
 - **The browser uses Supabase only to log in.** All data goes through FastAPI, so there is one place that checks who owns what. Supabase's own Data API is turned off, and row level security is on without policies as a second lock.
-- **Supabase and Render both in Singapore.** Render has no region in India, and neither can be moved later.
+- **Google login only.** Email login would need an outside email service, because Supabase's own sends 2 messages an hour, only to the project's team. It can be added later without changing the tables.
+- **Supabase is in Mumbai, Render will be in Singapore**, its nearest region. A query took 21 ms from this laptop; expect more from Render, so keep the number of queries per request low.
 - **Automatic tests use a second free Supabase project**, because this laptop has no Docker or PostgreSQL. They empty its tables, so they refuse to run when both addresses are the same.
 - **The backend checks the login token itself**, with the public keys that Supabase publishes. It needs no Supabase secret key, only the database address.
 - **Looking around, editing by hand and the starter flat need no login and no backend.** Login is needed for AI and for saving. The unsaved design stays in localStorage as today.
@@ -178,13 +182,17 @@ New packages: `psycopg[binary,pool]` and `PyJWT[crypto]` for the backend, `@supa
 |---|---|
 | Supabase pauses a free project after 1 week with little use | The live demo would lose login and saving. Step 5 needs a small daily request to the database. The app must still open without it |
 | Supabase's direct database address is IPv6 only on the free plan | Use the "Session pooler" address |
-| Supabase's built-in email sends 2 messages an hour, only to the project's own team | Email login needs an outside email service. See the open question |
 | Render's free service sleeps after 15 minutes and takes about a minute to wake | Show "waking up" in the login and AI parts; the 3D view does not wait |
 | Render's free service has 0.1 CPU and 512 MB, and can restart at any time | The backend used 135 MB, and placing a whole flat 0.7 s of CPU, so perhaps 7 s there. The solver's 3 s limit is wall time: make it a setting and check it in step 5 |
 
-### Open question for the user
+For step 5: publishing the Google login app needs a live home page and a privacy policy page. Until then it stays in Testing.
 
-**Email login too, or Google only?** Suggested: Google only for now. It needs no email service, and AC-1 says "Google or email". Email can be added later without changing the tables.
+Notes from part 1, 30 December 2026, checked with a real Google login:
+- `backend/migrate.py` runs the new files in `backend/migrations/`; `--test` does it for the test project. Never change a file that has run: add a new one.
+- `/api/design` and `/api/edit` need a login now. There is still no daily limit (part 3), so do not host them yet.
+- The table tests need `TEST_DATABASE_URL` and are skipped without it.
+- The login library adds 57 KB (gzipped) to the page.
+- Text typed into the brief is lost when the user leaves the page to log in.
 
 ## Step 3, whole flat and chat editing (done)
 

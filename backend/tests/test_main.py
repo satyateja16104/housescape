@@ -1,8 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app import ai_provider, design_agent, edit_agent
+from app.login import user_id
 from app.main import app
 from starter_design import STARTER
+
+
+@pytest.fixture(autouse=True)
+def logged_in(monkeypatch):
+    monkeypatch.setitem(app.dependency_overrides, user_id, lambda: "user-1")
 
 
 def test_endpoint(monkeypatch):

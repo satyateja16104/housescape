@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FURNISHED } from '../data/flat'
 import { post } from '../lib/api'
 import { useStore, type Design } from '../store'
+import { NeedsLogin } from './Login'
 
 interface Answer { ok: boolean; design: Design; summaries: Record<string, string>; problems: string[]; left_out: string[]; note: string | null; needs: { not_available: string[] } }
 
@@ -31,7 +32,9 @@ export function Brief() {
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <textarea id="brief" aria-label="What you need" rows={4} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="A warm home for a couple with a child: a sofa and a TV unit, a dining table, and a study desk in the second bedroom" />
-        <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Designing…' : 'Design it'}</button>
+        <NeedsLogin>
+          <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Designing…' : 'Design it'}</button>
+        </NeedsLogin>
       </form>
       <div aria-live="polite">
         {busy && <p className="note">Usually under a minute. It can take several minutes when the backup AI on this computer has to help.</p>}
