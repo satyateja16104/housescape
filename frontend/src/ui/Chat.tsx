@@ -66,7 +66,7 @@ export function Chat() {
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <textarea id="change" aria-label="What to change" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="Make it 1 lakh cheaper, but keep the sofa" />
-        <NeedsLogin>
+        <NeedsLogin to="use the AI">
           <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Working it out…' : 'Suggest changes'}</button>
         </NeedsLogin>
       </form>

@@ -32,7 +32,7 @@ export function Brief() {
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <textarea id="brief" aria-label="What you need" rows={4} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="A warm home for a couple with a child: a sofa and a TV unit, a dining table, and a study desk in the second bedroom" />
-        <NeedsLogin>
+        <NeedsLogin to="use the AI">
           <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Designing…' : 'Design it'}</button>
         </NeedsLogin>
       </form>

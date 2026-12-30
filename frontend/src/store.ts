@@ -25,6 +25,8 @@ interface State {
   visits: number
   budget: number
   city: string
+  /** The saved project that the design belongs to. New versions go there. */
+  project: { id: string; name: string } | null
   /** Apply a change as one undo step. */
   edit: (fn: (d: Design) => Design) => void
   update: (id: string, patch: Partial<Item>) => void
@@ -40,7 +42,7 @@ interface State {
   reset: () => void
   select: (id: string | null) => void
   pickRoom: (room: string) => void
-  set: (patch: Partial<Pick<State, 'view' | 'budget' | 'city' | 'room'>>) => void
+  set: (patch: Partial<Pick<State, 'view' | 'budget' | 'city' | 'room' | 'project'>>) => void
 }
 
 let beforeDrag: Design | null = null
@@ -54,7 +56,7 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       design: STARTER, past: [], future: [], selected: null, dragging: false,
-      view: 'room', room: LIVING.id, visits: 0, budget: 800000, city: 'Hyderabad',
+      view: 'room', room: LIVING.id, visits: 0, budget: 800000, city: 'Hyderabad', project: null,
 
       edit: (fn) => set((s) => {
         const design = fn(s.design)
@@ -116,7 +118,7 @@ export const useStore = create<State>()(
     {
       name: 'housescape-room',
       version: 4, // raise it when the flat changes: saved furniture would no longer fit
-      partialize: ({ design, budget, city }) => ({ design, budget, city }),
+      partialize: ({ design, budget, city, project }) => ({ design, budget, city, project }),
       migrate: (saved) => ({ design: STARTER, city: (saved as Pick<State, 'city'>).city }), // older budgets were for one room
     },
   ),

@@ -1,41 +1,34 @@
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from . import ai_provider, design_agent, edit_agent
-from .edit_agent import NewItem, RoomFinish, RoomId
+from . import ai_provider, design_agent, edit_agent, projects
+from .design_format import Design, Money
+from .edit_agent import RoomId
 from .login import UserId
 
 app = FastAPI(title="Housescape")
-
-
-class Money(BaseModel):
-    budget: int = Field(ge=0, le=100_000_000)
-    city: str = Field(default="", max_length=60)
+app.include_router(projects.router)
 
 
 class DesignRequest(Money):
     brief: str = Field(min_length=3, max_length=1000)
 
 
-class PlacedItem(NewItem):
-    id: str = Field(max_length=60)
-    color: str = Field(pattern="^#[0-9a-f]{6}$")
-    x: float = Field(ge=0, le=20)
-    z: float = Field(ge=0, le=20)
-    rot: float = Field(ge=-360, le=360)
-
-
-class EditRequest(Money):
+class EditRequest(Design, Money):
     request: str = Field(min_length=3, max_length=1000)
     room: RoomId
-    items: list[PlacedItem] = Field(max_length=150)
-    finishes: dict[RoomId, RoomFinish]
 
 
 @app.exception_handler(ai_provider.AIError)
 def explain(_: Request, e: ai_provider.AIError):
     return JSONResponse({"detail": str(e)}, e.status)
+
+
+@app.exception_handler(psycopg.OperationalError)
+def database_is_away(_: Request, e: psycopg.OperationalError):
+    return JSONResponse({"detail": "Saved designs cannot be reached right now. Your design is still in this browser."}, 503)
 
 
 @app.post("/api/design")

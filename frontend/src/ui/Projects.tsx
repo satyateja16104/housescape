@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react'
+import { get, post, remove } from '../lib/api'
+import { flatPrice, inr } from '../lib/cost'
+import { useLogin } from '../lib/login'
+import { useStore, type Design } from '../store'
+import { NeedsLogin } from './Login'
+
+interface Version { id: string; label: string; created_at: string }
+interface Project { id: string; name: string; versions: Version[] }
+
+const when = (time: string) => new Date(time).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
+const list = () => get<Project[]>('/api/projects')
+
+function SavedDesigns() {
+  const open = useStore((s) => s.project), { set, edit, select } = useStore.getState()
+  const [projects, setProjects] = useState<Project[] | null>(null), [text, setText] = useState('')
+  const [shown, setShown] = useState<string | null>(open?.id ?? null)
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('')
+
+  useEffect(() => { list().then(setProjects, (e: Error) => setError(e.message)) }, [])
+
+  const run = async (action: () => Promise<string>) => {
+    setBusy(true); setError(''); setMessage('')
+    try {
+      setMessage(await action())
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const save = () => run(async () => {
+    const { design, budget, city } = useStore.getState(), total = inr(flatPrice(design.items, city)), typed = text.trim()
+    const version = { design, budget: Math.round(budget), city, label: open && typed ? `${typed}, ${total}` : total }
+    if (open) await post(`/api/projects/${open.id}/versions`, version)
+    else {
+      const project = await post<{ id: string; name: string }>('/api/projects', { ...version, name: typed })
+      set({ project }); setShown(project.id)
+    }
+    setText('')
+    setProjects(await list())
+    return 'Saved.'
+  })
+
+  const restore = (project: Project, version: Version) => run(async () => {
+    const saved = await get<{ design: Design; budget: number; city: string }>(`/api/versions/${version.id}`)
+    select(null)
+    edit(() => saved.design) // one undo step brings the design on screen back
+    set({ budget: saved.budget, city: saved.city, project: { id: project.id, name: project.name } })
+    return `Opened ${project.name}, ${when(version.created_at)}. Undo brings the furniture from before back.`
+  })
+
+  const deleteProject = (project: Project) => {
+    if (!window.confirm(`Delete ${project.name} and its saved versions? This cannot be undone.`)) return
+    void run(async () => {
+      await remove(`/api/projects/${project.id}`)
+      if (open?.id === project.id) set({ project: null })
+      setProjects(await list())
+      return `${project.name} is deleted. The design on screen stays.`
+    })
+  }
+
+  return (
+    <>
+      <form onSubmit={(e) => { e.preventDefault(); void save() }}>
+        <label>{open ? `Note for this version of ${open.name} (optional)` : 'Name of the project'}
+          <input id="save-as" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} placeholder={open ? 'Cheaper kitchen' : 'Our first home'} />
+        </label>
+        <button className="primary" disabled={busy || (!open && !text.trim())}>{busy ? 'One moment…' : open ? 'Save version' : 'Save'}</button>
+      </form>
+      {open && <button className="link" onClick={() => { set({ project: null }); setText('') }}>Save as a new project instead</button>}
+      <div aria-live="polite">
+        {error && <p className="issue">{error}</p>}
+        {message && <p className="note">{message}</p>}
+      </div>
+      <ul className="items">
+        {projects?.map((p) => (
+          <li key={p.id} className={shown === p.id ? 'open' : ''}>
+            <button className="row" aria-expanded={shown === p.id} onClick={() => setShown(shown === p.id ? null : p.id)}>
+              <span>{p.name}<small>{p.versions.length === 1 ? '1 version' : `${p.versions.length} versions`}, last saved {when(p.versions[0].created_at)}</small></span>
+            </button>
+            {shown === p.id && <div className="editor">
+              <ul>{p.versions.map((v) => (
+                <li key={v.id} className="row"><span>{v.label}<small>{when(v.created_at)}</small></span><button disabled={busy} onClick={() => void restore(p, v)}>Open</button></li>
+              ))}</ul>
+              <div className="actions"><button className="danger" disabled={busy} onClick={() => deleteProject(p)}>Delete project</button></div>
+            </div>}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+export function Projects() {
+  const email = useLogin((s) => s.email)
+  return (
+    <section>
+      <h2>My designs</h2>
+      <NeedsLogin to="save designs"><SavedDesigns key={email} /></NeedsLogin>
+    </section>
+  )
+}
