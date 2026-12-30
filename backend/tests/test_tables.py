@@ -1,30 +1,9 @@
-"""The tables, in the test project of Supabase. Everything is rolled back."""
-import os
+"""The tables, in the test project of Supabase."""
 from uuid import uuid4
 
 import psycopg
 import pytest
 from psycopg.types.json import Jsonb
-
-from app import ai_provider  # noqa: F401  loads backend/.env
-from migrate import migrate
-
-ADDRESS = os.getenv("TEST_DATABASE_URL")
-pytestmark = pytest.mark.skipif(not ADDRESS, reason="TEST_DATABASE_URL is not set")
-
-
-@pytest.fixture(scope="module", autouse=True)
-def tables():
-    assert ADDRESS != os.getenv("DATABASE_URL"), "The tests must not use the real database"
-    migrate(ADDRESS)
-    assert migrate(ADDRESS) == []  # a second run changes nothing
-
-
-@pytest.fixture
-def db():
-    with psycopg.connect(ADDRESS) as db:
-        yield db
-        db.rollback()
 
 
 def add_project(db):
@@ -36,14 +15,14 @@ def add_project(db):
         [project, Jsonb({"items": []})],
     )
     db.execute("insert into jobs (user_id, project_id, kind, request) values (%s, %s, 'brief', '{}')", [user, project])
-    return user
+    return user, project
 
 
 def test_deleting_a_user_deletes_everything_of_theirs(db):
-    user = add_project(db)
+    user, project = add_project(db)
     db.execute("delete from auth.users where id = %s", [user])
-    for table in ("projects", "versions", "jobs"):
-        assert db.execute(f"select count(*) from {table}").fetchone() == (0,)
+    for table, column, id_ in (("projects", "user_id", user), ("versions", "project_id", project), ("jobs", "user_id", user)):
+        assert db.execute(f"select count(*) from {table} where {column} = %s", [id_]).fetchone() == (0,)
 
 
 @pytest.mark.parametrize("role", ["anon", "authenticated"])
