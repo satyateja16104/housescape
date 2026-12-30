@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from . import ai_provider, design_agent, edit_agent
 from .edit_agent import NewItem, RoomFinish, RoomId
+from .login import UserId
 
 app = FastAPI(title="Housescape")
 
@@ -38,11 +39,11 @@ def explain(_: Request, e: ai_provider.AIError):
 
 
 @app.post("/api/design")
-def make_design(r: DesignRequest):
+def make_design(r: DesignRequest, _: UserId):
     return design_agent.design(r.brief, r.budget, r.city)
 
 
 @app.post("/api/edit")
-def make_edit(r: EditRequest):
+def make_edit(r: EditRequest, _: UserId):
     d = r.model_dump()
     return edit_agent.edit(r.request, d["items"], d["finishes"], r.room, r.budget, r.city)

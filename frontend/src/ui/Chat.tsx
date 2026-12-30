@@ -3,6 +3,7 @@ import { post } from '../lib/api'
 import { findChanges } from '../lib/changes'
 import { flatPrice, inr } from '../lib/cost'
 import { useStore, type Design } from '../store'
+import { NeedsLogin } from './Login'
 
 interface Answer { ok: boolean; design: Design; reply: string; problems: string[]; cannot: string[]; note: string | null }
 
@@ -65,7 +66,9 @@ export function Chat() {
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <textarea id="change" aria-label="What to change" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="Make it 1 lakh cheaper, but keep the sofa" />
-        <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Working it out…' : 'Suggest changes'}</button>
+        <NeedsLogin>
+          <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Working it out…' : 'Suggest changes'}</button>
+        </NeedsLogin>
       </form>
       <div aria-live="polite">
         {error && <p className="issue">{error}</p>}
