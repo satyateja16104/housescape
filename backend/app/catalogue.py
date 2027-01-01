@@ -1,13 +1,18 @@
-"""Catalogue and prices, from the same JSON file as the frontend."""
+"""Catalogue and prices, from the same JSON files as the frontend."""
 import json
 import math
 
-from .flat import FURNISHED, Room
+from .flat import Home, Room
 from .shared_files import SHARED
 
 _cat = json.loads((SHARED / "catalogue.json").read_text(encoding="utf-8"))
 
-ITEMS: dict[str, dict] = _cat["items"]
+_prices = json.loads((SHARED / "furniture-prices.json").read_text(encoding="utf-8"))["items"]
+
+ITEMS: dict[str, dict] = {
+    type_: {**item, "price": {level: sum(part["price"] for part in parts) for level, parts in _prices[type_].items()}}
+    for type_, item in _cat["items"].items()
+}
 LEVELS = [level["id"] for level in _cat["levels"]]
 WALL_COLORS = _cat["wallColors"]
 FLOORS = [floor["id"] for floor in _cat["floors"]]
@@ -37,8 +42,8 @@ def room_price(room: Room, items: list[dict], city: str) -> int:
     return paint_price(room, city) + sum(item_price(i["type"], i["level"], city) for i in items)
 
 
-def flat_price(items: list[dict], city: str) -> int:
-    return sum(room_price(r, [i for i in items if i["room"] == r.id], city) for r in FURNISHED)
+def flat_price(home: Home, items: list[dict], city: str) -> int:
+    return sum(room_price(r, [i for i in items if i["room"] == r.id], city) for r in home.furnished)
 
 
 def inr(n: int) -> str:

@@ -1,0 +1,76 @@
+{
+  "about": "Market rates for interior work in INR, as [low, high] per unit at three levels. Read from the linked pages on 1 January 2027; they are published guide prices, not quotes. Rates are for cities such as Hyderabad and Bengaluru; the city factor of shared/catalogue.json is applied on top.",
+  "checked": "2027-01-01",
+  "works": [
+    {
+      "id": "ceiling", "name": "False ceiling", "unit": "sq ft",
+      "covers": "Gypsum or POP, frame and fitting, in every room except bathrooms and balconies. Lights and paint are not in this line.",
+      "levels": {
+        "basic": { "what": "Border only", "rate": [80, 140] },
+        "comfort": { "what": "With a cove for lights", "rate": [140, 210] },
+        "premium": { "what": "Several levels", "rate": [220, 360] }
+      },
+      "source": { "name": "Studio Matrx, June 2026", "url": "https://www.studiomatrx.org/guides/false-ceiling-cost-guide-india" }
+    },
+    {
+      "id": "paint", "name": "Painting", "unit": "sq ft",
+      "covers": "Walls and ceilings, with material, labour and GST. Premium is the upper part of the published range.",
+      "levels": {
+        "basic": { "what": "Primer and 2 coats", "rate": [14, 25] },
+        "comfort": { "what": "Full putty and 2 coats", "rate": [27.5, 36.5] },
+        "premium": { "what": "Full putty, costlier paint", "rate": [36.5, 47] }
+      },
+      "source": { "name": "AapkaPainter, December 2026", "url": "https://www.aapkapainter.com/resources/painting-cost-calculator" }
+    },
+    {
+      "id": "kitchen", "name": "Modular kitchen", "unit": "sq ft",
+      "covers": "Cabinets, by the floor size of the kitchen. Worktop, chimney, hob and other appliances are extra.",
+      "levels": {
+        "basic": { "what": "Laminate", "rate": [1200, 2200] },
+        "comfort": { "what": "Acrylic", "rate": [2200, 3000] },
+        "premium": { "what": "PU paint", "rate": [2500, 3200] }
+      },
+      "source": { "name": "HouseYog, June 2026", "url": "https://www.houseyog.com/blog/modular-kitchen-cost-in-india/" }
+    },
+    {
+      "id": "wardrobes", "name": "Wardrobes", "unit": "sq ft",
+      "covers": "Made to order, by the size of the front. GST is extra.",
+      "levels": {
+        "basic": { "what": "Laminate", "rate": [1300, 1800] },
+        "comfort": { "what": "Water-resistant board, soft-close", "rate": [1800, 2600] },
+        "premium": { "what": "Premium finish", "rate": [2600, 4500] }
+      },
+      "source": { "name": "Studio Matrx, June 2026", "url": "https://www.studiomatrx.org/guides/wardrobe-cost-guide-india" }
+    },
+    {
+      "id": "tvWall", "name": "TV unit and wall", "unit": "wall",
+      "covers": "The made-to-order unit and the wall behind it. The television is not included.",
+      "levels": {
+        "basic": { "what": "Simple unit, painted wall", "rate": [25000, 45000] },
+        "comfort": { "what": "Larger unit, feature wall", "rate": [55000, 100000] },
+        "premium": { "what": "Veneer or stone wall", "rate": [150000, 300000] }
+      },
+      "source": { "name": "Studio Matrx, June 2026", "url": "https://www.studiomatrx.org/guides/interior-cost-breakdown-room-by-room-india" }
+    },
+    {
+      "id": "electrical", "name": "Electrical work", "unit": "sq ft",
+      "covers": "Wiring, switches and labour for the whole home. Lamps and fans are extra.",
+      "levels": {
+        "basic": { "what": "Few points", "rate": [20, 30] },
+        "comfort": { "what": "Standard", "rate": [30, 45] },
+        "premium": { "what": "More points, better switches", "rate": [45, 55] }
+      },
+      "source": { "name": "HouseYog, March 2026", "url": "https://www.houseyog.com/blog/electrical-wiring-cost-per-sq-ft-in-india-complete-guide/" }
+    },
+    {
+      "id": "flooring", "name": "New flooring", "unit": "sq ft", "optional": true,
+      "covers": "Every room except bathrooms and balconies, with material, laying and GST. Most new flats already have a floor.",
+      "levels": {
+        "basic": { "what": "Budget mix", "rate": [100, 140] },
+        "comfort": { "what": "Mid-range mix", "rate": [160, 240] },
+        "premium": { "what": "Premium mix", "rate": [350, 600] }
+      },
+      "source": { "name": "Studio Matrx, June 2026", "url": "https://www.studiomatrx.org/guides/flooring-cost-india-2026" }
+    }
+  ]
+}

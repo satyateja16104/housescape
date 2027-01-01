@@ -5,7 +5,7 @@ from collections import Counter
 import numpy as np
 
 from .catalogue import ITEMS, flat_price, inr
-from .flat import WALKWAY, Room
+from .flat import WALKWAY, Home, Room
 
 TOUCH = 0.01  # items may touch, or overlap by less than 1 cm
 CELL = 0.025  # walkway grid, metres
@@ -94,12 +94,16 @@ def check_room(room: Room, items: list[dict], must_have: list[str], avoid: list[
     mm = round(WALKWAY * 1000)
     problems += [f"{names[id_]}: no {mm} mm walkway to its front" for id_ in unreachable]
     problems += [f"The way to the {name} is narrower than {mm} mm" for name in blocked]
-    missing = Counter(must_have) - Counter(i["type"] for i in items)
+    have = Counter(i["type"] for i in items)
+    missing = Counter(must_have) - have
+    for t, smaller in [(t, ITEMS[t]["smaller"]) for t in missing if "smaller" in ITEMS[t]]:  # a small wardrobe is one too
+        missing[t] -= max(0, have[smaller] - must_have.count(smaller))
+    missing = +missing  # without those that are down to 0
     problems += [f"Missing must-have: {ITEMS[t]['name']}" + (f" x{n}" if n > 1 else "") for t, n in missing.items()]
     return problems + [f"Not wanted: {ITEMS[t]['name']}" for t in avoid if any(i["type"] == t for i in items)]
 
 
-def check_budget(items: list[dict], budget: int, city: str) -> list[str]:
+def check_budget(home: Home, items: list[dict], budget: int, city: str) -> list[str]:
     """The budget is for the whole flat."""
-    total = flat_price(items, city)
+    total = flat_price(home, items, city)
     return [f"Costs {inr(total)}, which is {inr(total - budget)} over the budget"] if total > budget else []

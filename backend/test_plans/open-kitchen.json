@@ -1,0 +1,75 @@
+{
+  "about": "A 2BHK with an open kitchen and a foyer. Only the main rooms have a printed size.",
+  "units": "metres",
+  "sized": [
+    "living1",
+    "dining1",
+    "kitchen1",
+    "bedroom1",
+    "bedroom2"
+  ],
+  "rooms": [
+    {
+      "id": "living1", "kind": "living", "name": "Living", "x": 0, "z": 0, "w": 4.2, "d": 3.8,
+      "openings": [
+        {"side": "S", "from": 0.2, "to": 1.4, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "passage1"},
+        {"side": "E", "from": 0.6, "to": 3.2, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "dining1"},
+        {"side": "S", "from": 3.1, "to": 4.0, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom1"},
+        {"side": "N", "from": 1.0, "to": 3.2, "sill": 0.9, "head": 2.1, "type": "window"}
+      ]
+    },
+    {
+      "id": "dining1", "kind": "dining", "name": "Dining", "x": 4.32, "z": 0, "w": 3.6, "d": 3.8,
+      "openings": [
+        {"side": "W", "from": 0.6, "to": 3.2, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "living1"},
+        {"side": "E", "from": 1.0, "to": 2.8, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "kitchen1"},
+        {"side": "S", "from": 1.18, "to": 1.93, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bathroom1"},
+        {"side": "S", "from": 2.58, "to": 3.48, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom2"},
+        {"side": "N", "from": 0.88, "to": 2.68, "sill": 0.9, "head": 2.1, "type": "window"}
+      ]
+    },
+    {
+      "id": "kitchen1", "kind": "kitchen", "name": "Open kitchen", "x": 8.04, "z": 0, "w": 2.4, "d": 3.8,
+      "openings": [
+        {"side": "W", "from": 1.0, "to": 2.8, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "dining1"},
+        {"side": "E", "from": 1.2, "to": 2.6, "sill": 1.05, "head": 2.1, "type": "window"}
+      ]
+    },
+    {
+      "id": "passage1", "kind": "passage", "name": "Foyer", "x": 0, "z": 3.92, "w": 1.5, "d": 2.2,
+      "openings": [
+        {"side": "W", "from": 0.68, "to": 1.68, "sill": 0, "head": 2.1, "type": "door"},
+        {"side": "N", "from": 0.2, "to": 1.4, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "living1"}
+      ]
+    },
+    {
+      "id": "bedroom1", "kind": "bedroom", "name": "Bedroom 1", "x": 1.62, "z": 3.92, "w": 3.3, "d": 3.9,
+      "openings": [
+        {"side": "N", "from": 1.48, "to": 2.38, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "living1"},
+        {"side": "W", "from": 2.58, "to": 3.33, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bathroom2"},
+        {"side": "S", "from": 0.68, "to": 2.48, "sill": 0.9, "head": 2.1, "type": "window"}
+      ]
+    },
+    {
+      "id": "bathroom1", "kind": "bathroom", "name": "Bath 1", "x": 5.04, "z": 3.92, "w": 1.6, "d": 2.3,
+      "openings": [
+        {"side": "N", "from": 0.46, "to": 1.21, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "dining1"},
+        {"side": "S", "from": 0.46, "to": 1.06, "sill": 1.5, "head": 2.1, "type": "window"}
+      ]
+    },
+    {
+      "id": "bedroom2", "kind": "bedroom", "name": "Bedroom 2", "x": 6.76, "z": 3.92, "w": 3.68, "d": 3.9,
+      "openings": [
+        {"side": "N", "from": 0.14, "to": 1.04, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "dining1"},
+        {"side": "S", "from": 0.84, "to": 2.64, "sill": 0.9, "head": 2.1, "type": "window"}
+      ]
+    },
+    {
+      "id": "bathroom2", "kind": "bathroom", "name": "Bath 2", "x": 0, "z": 6.24, "w": 1.5, "d": 1.58,
+      "openings": [
+        {"side": "E", "from": 0.26, "to": 1.01, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom1"},
+        {"side": "W", "from": 0.56, "to": 1.16, "sill": 1.5, "head": 2.1, "type": "window"}
+      ]
+    }
+  ]
+}

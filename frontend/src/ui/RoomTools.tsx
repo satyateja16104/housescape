@@ -1,12 +1,9 @@
 import { useMemo } from 'react'
-import { CATALOGUE, FLOORS, ITEM_TYPES, LEVELS, WALL_COLORS } from '../data/catalogue'
-import { FURNISHED, roomById, WALKWAY, windowSpot, type RoomPlan } from '../data/flat'
-import { cityFactor, flatPrice, inr, itemPrice, KNOWN_CITIES, paintPrice, roomPrice } from '../lib/cost'
+import { CATALOGUE, FLOORS, ITEM_TYPES, LEVELS, PRICE_PARTS, WALL_COLORS } from '../data/catalogue'
+import { isFurnished, suits, WALKWAY, windowSpot, type RoomPlan } from '../data/flat'
+import { inr, itemPrice, roomPrice } from '../lib/cost'
 import { findIssues, findWalkwayIssues } from '../lib/layout'
-import { useRoomItems, useStore, type Item } from '../store'
-import { Brief } from './Brief'
-import { Chat } from './Chat'
-import { Projects } from './Projects'
+import { currentRoom, useRoomItems, useStore, type Item } from '../store'
 
 const MM = Math.round(WALKWAY * 1000)
 
@@ -20,49 +17,24 @@ function Swatches({ colors, value, onPick, label }: { colors: string[]; value: s
   )
 }
 
-function Cost() {
-  const items = useStore((s) => s.design.items), budget = useStore((s) => s.budget), city = useStore((s) => s.city)
-  const { set } = useStore.getState()
-  const total = flatPrice(items, city), left = budget - total, { factor, known } = cityFactor(city)
-  return (
-    <section className={left < 0 ? 'cost over' : 'cost'}>
-      <p className="total" aria-live="polite">{inr(total)}</p>
-      <div className="bar"><i style={{ width: `${Math.min(100, budget ? (total / budget) * 100 : 100)}%` }} /></div>
-      <p className="left">{left < 0 ? `${inr(-left)} over budget` : `${inr(left)} left`}</p>
-      <div className="fields">
-        <label>Budget (₹)
-          <input id="budget" type="number" min={0} step={10000} value={budget || ''} onChange={(e) => set({ budget: Math.max(0, Number(e.target.value)) })} />
-        </label>
-        <label>City
-          <input id="city" list="cities" value={city} onChange={(e) => set({ city: e.target.value })} />
-          <datalist id="cities">{KNOWN_CITIES.map((c) => <option key={c} value={c} />)}</datalist>
-        </label>
-      </div>
-      <p className="note">
-        {known ? (factor > 1 ? `Made-to-order work costs about ${Math.round((factor - 1) * 100)}% more here. ` : '') : 'Average prices used for your city. '}
-        Furniture prices are placeholders, not real quotes.
-      </p>
-    </section>
-  )
-}
-
 /** Broken rules in one room: per item id, and for the room as a whole. */
 function useRoomIssues(room: RoomPlan, items: Item[]) {
+  const rooms = useStore((s) => s.design.rooms)
   return useMemo(() => {
-    const byItem = findIssues(room, items), { unreachable, blocked } = findWalkwayIssues(room, items)
+    const byItem = findIssues(room, items, rooms), { unreachable, blocked } = findWalkwayIssues(room, items, rooms)
     for (const id of unreachable) (byItem[id] ??= []).push(`No ${MM} mm walkway to its front`)
     return { byItem, ofRoom: blocked.map((name) => `The way to the ${name} is narrower than ${MM} mm`) }
-  }, [room, items])
+  }, [room, items, rooms])
 }
 
-export function RoomButton({ room }: { room: RoomPlan }) {
-  const items = useRoomItems(room.id), city = useStore((s) => s.city), picked = useStore((s) => s.room === room.id)
+export function RoomButton({ room, showPrice }: { room: RoomPlan; showPrice?: boolean }) {
+  const items = useRoomItems(room.id), city = useStore((s) => s.city), picked = useStore((s) => currentRoom(s).id === room.id)
   const { byItem, ofRoom } = useRoomIssues(room, items)
   const problem = ofRoom.length > 0 || Object.keys(byItem).length > 0
   return (
     <button className="row" aria-pressed={picked} onClick={() => useStore.getState().pickRoom(room.id)}>
       <span>{room.name}<small className={problem ? 'bad' : ''}>{problem ? 'Needs a fix' : items.length ? `${items.length} items` : 'Empty'}</small></span>
-      <b>{inr(roomPrice(room, items, city))}</b>
+      {showPrice && <b>{inr(roomPrice(room, items, city))}</b>}
     </button>
   )
 }
@@ -82,6 +54,9 @@ function Editor({ item }: { item: Item }) {
         {!c.atWindow && <><button onClick={() => rotate(item.id, -90)}>Turn left</button><button onClick={() => rotate(item.id, 90)}>Turn right</button></>}
         <button className="danger" onClick={() => remove(item.id)}>Remove</button>
       </div>
+      <div className="sources">Price from
+        <ul>{PRICE_PARTS[item.type][item.level].map((p) => <li key={p.url + p.name}><a href={p.url} target="_blank" rel="noreferrer">{p.name}</a>, {inr(p.price)}</li>)}</ul>
+      </div>
     </div>
   )
 }
@@ -91,7 +66,7 @@ function RoomEditor({ room }: { room: RoomPlan }) {
   const selected = useStore((s) => s.selected), city = useStore((s) => s.city)
   const { select, add, finish } = useStore.getState()
   const { byItem, ofRoom } = useRoomIssues(room, items)
-  const canAdd = ITEM_TYPES.filter((t) => CATALOGUE[t].rooms.includes(room.kind)
+  const canAdd = ITEM_TYPES.filter((t) => suits(room, CATALOGUE[t].rooms)
     && (!CATALOGUE[t].atWindow || (windowSpot(room, CATALOGUE[t].size) && !items.some((i) => i.type === t))))
   return (
     <>
@@ -103,13 +78,12 @@ function RoomEditor({ room }: { room: RoomPlan }) {
             <li key={i.id} className={selected === i.id ? 'open' : ''}>
               <button className="row" aria-expanded={selected === i.id} onClick={() => select(selected === i.id ? null : i.id)}>
                 <span>{CATALOGUE[i.type].name}<small>{LEVELS.find((l) => l.id === i.level)!.name}</small></span>
-                <b>{inr(itemPrice(i, city))}</b>
+                {selected === i.id && <b>{inr(itemPrice(i, city))}</b>}
               </button>
               {byItem[i.id] && <p className="issue">{[...new Set(byItem[i.id])].join('. ')}</p>}
               {selected === i.id && <Editor item={i} />}
             </li>
           ))}
-          <li><div className="row"><span>Wall paint<small>Walls only, with labour</small></span><b>{inr(paintPrice(room, city))}</b></div></li>
         </ul>
       </section>
       <section>
@@ -123,26 +97,22 @@ function RoomEditor({ room }: { room: RoomPlan }) {
         <div className="segments" role="group" aria-label="Floor">
           {FLOORS.map((f) => <button key={f.id} aria-pressed={floor === f.id} onClick={() => finish({ floor: f.id })}>{f.name}</button>)}
         </div>
-        <p className="note">Flooring and the television are shown but not in the budget.</p>
       </section>
     </>
   )
 }
 
-export function Panel() {
-  const room = useStore((s) => roomById(s.room))
+/** Pick a room and change it by hand. Needs no AI and no login. */
+export function RoomTools() {
+  const room = useStore(currentRoom), rooms = useStore((s) => s.design.rooms)
   return (
-    <aside>
-      <Cost />
-      <Brief />
-      <Chat />
-      <Projects />
+    <>
       <section>
         <h2>Rooms</h2>
-        <div className="rooms">{FURNISHED.map((r) => <RoomButton key={r.id} room={r} />)}</div>
-        <p className="note">Bathrooms are shown but not furnished or priced.</p>
+        <div className="rooms">{rooms.filter(isFurnished).map((r) => <RoomButton key={r.id} room={r} />)}</div>
+        <p className="note">{rooms.filter((r) => !isFurnished(r)).map((r) => r.name).join(', ')}: shown, but not furnished.</p>
       </section>
       <RoomEditor room={room} />
-    </aside>
+    </>
   )
 }

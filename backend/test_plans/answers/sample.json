@@ -1,0 +1,264 @@
+{
+ "rooms": [
+  {
+   "number": 1,
+   "name": "MAIN BATHROOM",
+   "kind": "bathroom",
+   "size_text": "3.40 x 1.50 M",
+   "box_2d": [
+    86,
+    105,
+    220,
+    463
+   ]
+  },
+  {
+   "number": 2,
+   "name": "MAIN BEDROOM",
+   "kind": "bedroom",
+   "size_text": "3.40 x 4.00 M",
+   "box_2d": [
+    229,
+    105,
+    579,
+    463
+   ]
+  },
+  {
+   "number": 3,
+   "name": "SECOND BEDROOM",
+   "kind": "bedroom",
+   "size_text": "3.40 x 3.70 M",
+   "box_2d": [
+    589,
+    105,
+    914,
+    463
+   ]
+  },
+  {
+   "number": 4,
+   "name": "LIVING ROOM",
+   "kind": "living",
+   "size_text": "4.00 x 4.40 M",
+   "box_2d": [
+    86,
+    474,
+    472,
+    895
+   ]
+  },
+  {
+   "number": 5,
+   "name": "DINING AREA",
+   "kind": "dining",
+   "size_text": "4.00 x 2.60 M",
+   "box_2d": [
+    472,
+    474,
+    711,
+    895
+   ]
+  },
+  {
+   "number": 6,
+   "name": "KITCHEN",
+   "kind": "kitchen",
+   "size_text": "2.40 x 2.20 M",
+   "box_2d": [
+    721,
+    474,
+    914,
+    728
+   ]
+  },
+  {
+   "number": 7,
+   "name": "COMMON BATHROOM",
+   "kind": "bathroom",
+   "size_text": "1.48 x 2.20 M",
+   "box_2d": [
+    721,
+    740,
+    914,
+    895
+   ]
+  }
+ ],
+ "openings": [
+  {
+   "type": "window",
+   "rooms": [
+    1
+   ],
+   "box_2d": [
+    122,
+    81,
+    175,
+    105
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    4
+   ],
+   "box_2d": [
+    67,
+    570,
+    86,
+    780
+   ]
+  },
+  {
+   "type": "mainDoor",
+   "rooms": [
+    4
+   ],
+   "box_2d": [
+    332,
+    895,
+    421,
+    920
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    1,
+    2
+   ],
+   "box_2d": [
+    220,
+    367,
+    229,
+    447
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    2
+   ],
+   "box_2d": [
+    307,
+    81,
+    465,
+    105
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    2,
+    5
+   ],
+   "box_2d": [
+    489,
+    463,
+    570,
+    474
+   ]
+  },
+  {
+   "type": "gap",
+   "rooms": [
+    4,
+    5
+   ],
+   "box_2d": [
+    472,
+    474,
+    482,
+    665
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    5
+   ],
+   "box_2d": [
+    516,
+    895,
+    657,
+    920
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    3,
+    5
+   ],
+   "box_2d": [
+    595,
+    463,
+    675,
+    474
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    3
+   ],
+   "box_2d": [
+    693,
+    81,
+    852,
+    105
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    5,
+    6
+   ],
+   "box_2d": [
+    711,
+    506,
+    721,
+    602
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    5,
+    7
+   ],
+   "box_2d": [
+    711,
+    770,
+    721,
+    850
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    6
+   ],
+   "box_2d": [
+    914,
+    538,
+    933,
+    665
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    7
+   ],
+   "box_2d": [
+    791,
+    895,
+    843,
+    920
+   ]
+  }
+ ]
+}

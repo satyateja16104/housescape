@@ -3,9 +3,8 @@ import { findChanges, sameDesign } from '../lib/changes'
 import { flatPrice, inr } from '../lib/cost'
 import { useDraft } from '../lib/draft'
 import { useJob } from '../lib/jobs'
-import { useStore, type Design } from '../store'
+import { currentRoom, useStore, type Design } from '../store'
 import { JobError } from './JobError'
-import { NeedsLogin } from './Login'
 
 interface Answer { ok: boolean; design: Design; reply: string; problems: string[]; cannot: string[]; note: string | null }
 
@@ -14,7 +13,7 @@ const signed = (n: number) => (n > 0 ? `+${inr(n)}` : n < 0 ? `−${inr(-n)}` : 
 function Proposal({ answer, base, onClose }: { answer: Answer; base: Design; onClose: (message: string) => void }) {
   const city = useStore((s) => s.city), outdated = useStore((s) => !sameDesign(s.design, base))
   const changes = findChanges(base, answer.design, city)
-  const before = flatPrice(base.items, city), after = flatPrice(answer.design.items, city)
+  const before = flatPrice(base, city), after = flatPrice(answer.design, city)
   const accept = () => {
     const { edit, select } = useStore.getState()
     select(null)
@@ -50,9 +49,9 @@ export function Chat() {
   const { busy, error, progress, run, retry, settle } = useJob<Answer>('edit', (answer, base) => setProposal({ answer, base }))
 
   const submit = () => {
-    const { design, budget, city, room } = useStore.getState()
+    const now = useStore.getState(), { design, budget, city } = now
     setMessage(''); setProposal(null)
-    return run({ request: text.trim(), room, budget: Math.round(budget), city, ...design }, design)
+    return run({ request: text.trim(), room: currentRoom(now).id, budget: Math.round(budget), city, ...design }, design)
   }
   const close = (done: string) => { settle(); setProposal(null); setMessage(done); if (done) setText('') }
 
@@ -62,9 +61,7 @@ export function Chat() {
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <textarea id="change" aria-label="What to change" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="Make it 1 lakh cheaper, but keep the sofa" />
-        <NeedsLogin to="use the AI">
-          <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Working it out…' : 'Suggest changes'}</button>
-        </NeedsLogin>
+        <button className="primary" disabled={busy || text.trim().length < 3}>{busy ? 'Working it out…' : 'Suggest changes'}</button>
       </form>
       <div aria-live="polite">
         {busy && <p className="progress">{progress}</p>}

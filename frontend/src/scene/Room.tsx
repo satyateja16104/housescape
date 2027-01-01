@@ -2,16 +2,18 @@ import { useMemo, useRef, useState } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { HEIGHT, ROOMS, WALL, wallLength, type Opening, type RoomPlan, type Side } from '../data/flat'
+import { HEIGHT, isFurnished, WALL, wallLength, type Opening, type RoomKind, type RoomPlan, type Side } from '../data/flat'
 import { findIssues } from '../lib/layout'
-import { useRoomItems, useStore, type Finish, type View } from '../store'
+import { currentRoom, useRoomItems, useStore, type Finish, type View } from '../store'
 import { FurnitureItem } from './FurnitureItem'
 import { boxGeometry, floorMaterial, outsideMaterial } from './materials'
 import { Box } from './ModelParts'
 
 const SIDES: Side[] = ['N', 'W', 'E', 'S']
 const CUT = 1.1 // wall height when looking down at the whole flat
-const BATHROOM: Finish = { wall: '#dfe5e3', floor: 'marble' }
+const TILED: Finish = { wall: '#dfe5e3', floor: 'marble' }, PLAIN: Finish = { wall: '#f2ebdf', floor: 'oak' }
+/** The look of rooms that get no furniture. */
+const bareFinish = (kind: RoomKind) => (kind === 'passage' ? PLAIN : TILED)
 const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 
 // Each wall is built along x with its room face at z = 0 and its thickness
@@ -30,7 +32,7 @@ function pieces(side: Side, length: number, openings: Opening[], thick: number, 
   const corner = side === 'N' || side === 'S' ? thick : 0
   const out: [number, number, number, number][] = []
   let c = -corner
-  for (const o of openings) {
+  for (const o of [...openings].sort((a, b) => a.from - b.from)) {
     out.push([c, o.from, 0, height], [o.from, o.to, 0, o.sill], [o.from, o.to, o.head, height])
     c = o.to
   }
@@ -92,9 +94,9 @@ function Window({ o, walking }: { o: Opening; walking: boolean }) {
 
 /** Doors between rooms stand open while you walk. Both rooms list such a door, so only the later one draws it. */
 function DoorIn({ plan, o, length, walking }: { plan: RoomPlan; o: Opening; length: number; walking: boolean }) {
+  const rooms = useStore((s) => s.design.rooms)
   if (!walking || !o.leadsTo) return <Door o={o} />
-  const other = ROOMS.findIndex((r) => r.id === o.leadsTo)
-  if (other > ROOMS.indexOf(plan)) return null
+  if (rooms.findIndex((r) => r.id === o.leadsTo) > rooms.indexOf(plan)) return null
   const hingeAtEnd = length - o.to < o.from // at the nearer corner, so the open door is out of the way
   return <Door o={o} openAt={along(o.side, hingeAtEnd ? 1 : -1)} />
 }
@@ -118,16 +120,18 @@ function Door({ o, openAt = 0 }: { o: Opening; openAt?: number }) {
   )
 }
 
-/** Quarter circle showing where the main door opens. The main door is on an E wall. */
+/** Quarter circle showing where the main door opens. */
 function DoorSwing({ plan }: { plan: RoomPlan }) {
   const door = plan.openings.find((o) => o.type === 'door' && !o.leadsTo)
   if (!door) return null
-  const width = door.to - door.from
+  const width = door.to - door.from, { position, rotation } = place(door.side, plan), hinge = along(door.side, door.to)
   return (
-    <mesh position={[plan.w, 0.006, door.to]} rotation-x={-Math.PI / 2}>
-      <ringGeometry args={[width - 0.015, width, 40, 1, Math.PI / 2, Math.PI / 2]} />
-      <meshBasicMaterial color="#6b5a4a" transparent opacity={0.55} />
-    </mesh>
+    <group position={position} rotation-y={rotation}>
+      <mesh position={[hinge, 0.006, 0]} rotation-x={-Math.PI / 2}>
+        <ringGeometry args={[width - 0.015, width, 40, 1, hinge > 0 ? Math.PI : Math.PI * 1.5, Math.PI / 2]} />
+        <meshBasicMaterial color="#6b5a4a" transparent opacity={0.55} />
+      </mesh>
+    </group>
   )
 }
 
@@ -141,11 +145,11 @@ function RoomLabel({ position, name, picked }: { position: [number, number, numb
 /** One room of the flat with its furniture. */
 export function Room({ plan, view }: { plan: RoomPlan; view: View }) {
   const items = useRoomItems(plan.id)
-  const { wall, floor } = useStore((s) => s.design.finishes[plan.id]) ?? BATHROOM
-  const picked = useStore((s) => s.room === plan.id)
-  const issues = useMemo(() => findIssues(plan, items), [plan, items])
+  const { wall, floor } = useStore((s) => s.design.finishes[plan.id]) ?? bareFinish(plan.kind)
+  const picked = useStore((s) => currentRoom(s).id === plan.id), rooms = useStore((s) => s.design.rooms)
+  const issues = useMemo(() => findIssues(plan, items, rooms), [plan, items, rooms])
   const { w, d } = plan, thick = view === 'room' ? WALL : WALL / 2, middle: [number, number] = [w / 2, d / 2]
-  const pick = () => { if (view === 'flat' && plan.furnished) useStore.getState().pickRoom(plan.id) }
+  const pick = () => { if (view === 'flat' && isFurnished(plan)) useStore.getState().pickRoom(plan.id) }
   return (
     <group position={[plan.x, 0, plan.z]}>
       <mesh geometry={boxGeometry(w + thick * 2, 0.1, d + thick * 2)} material={floorMaterial(floor)} position={[middle[0], -0.05, middle[1]]} receiveShadow

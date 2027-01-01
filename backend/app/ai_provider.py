@@ -1,8 +1,10 @@
 """The only file that knows about AI providers. AI_PROVIDER and AI_MODEL in backend/.env choose one.
 AI_FALLBACK_PROVIDER and AI_FALLBACK_MODEL choose another for when the first is at its limit or busy.
 To add a provider, write a function like _gemini and list it in PROVIDERS."""
+import base64
 import logging
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -13,9 +15,20 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 log = logging.getLogger(__name__)
 
 TIMEOUT = 40  # seconds per attempt
+PICTURE_TIMEOUT = 180  # looking at a picture takes longer; 105 s was seen
 ATTEMPTS = 2  # the SDK would otherwise retry 4 times without saying so
 LOCAL_TIMEOUT = 600  # a local model on a laptop CPU is slow
 LOCAL_CONTEXT = 8192  # tokens for the prompt and the answer; more needs more memory
+
+
+@dataclass(frozen=True)
+class Picture:
+    data: bytes
+    mime_type: str
+
+    @property
+    def text(self) -> str:
+        return base64.b64encode(self.data).decode()
 
 
 class AIError(Exception):
@@ -27,18 +40,19 @@ class AIError(Exception):
         self.use_fallback = use_fallback  # another provider may still be able to answer
 
 
-def _gemini(model: str, system: str, prompt: str, schema: dict) -> str:
+def _gemini(model: str, system: str, prompt: str, schema: dict, picture: Picture | None) -> str:
     from google import genai
 
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise AIError("The AI is not set up yet: add GEMINI_API_KEY to backend/.env.", 503)
-    client = genai.Client(api_key=key, http_options={"timeout": TIMEOUT * 1000, "retry_options": {"attempts": ATTEMPTS}})
+    timeout = PICTURE_TIMEOUT if picture else TIMEOUT
+    client = genai.Client(api_key=key, http_options={"timeout": timeout * 1000, "retry_options": {"attempts": ATTEMPTS}})
     try:
         answer = client.interactions.create(
             model=model,
             system_instruction=system,
-            input=prompt,
+            input=[{"type": "image", "data": picture.text, "mime_type": picture.mime_type}, {"type": "text", "text": prompt}] if picture else prompt,
             response_format={"type": "text", "mime_type": "application/json", "schema": schema},
             generation_config={"thinking_level": "low"},
             store=False,  # do not keep the user's text on the server
@@ -65,12 +79,12 @@ def _explain(status: int | None, text: str) -> AIError:
     return AIError("The AI service had a problem. Try again.", 502)
 
 
-def _ollama(model: str, system: str, prompt: str, schema: dict) -> str:
+def _ollama(model: str, system: str, prompt: str, schema: dict, picture: Picture | None) -> str:
     """A model on this computer. For development: a free web host is too small to run one."""
     url = os.getenv("OLLAMA_URL") or "http://127.0.0.1:11434"
     body = {
         "model": model,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt, **({"images": [picture.text]} if picture else {})}],
         "format": schema,
         "think": False,
         "stream": False,
@@ -91,17 +105,17 @@ def _ollama(model: str, system: str, prompt: str, schema: dict) -> str:
 PROVIDERS = {"gemini": _gemini, "ollama": _ollama}
 
 
-def _ask(provider: str, model: str, system: str, prompt: str, schema: dict) -> str:
+def _ask(provider: str, model: str, *question) -> str:
     if provider not in PROVIDERS:
         raise AIError(f"The AI provider must be one of: {', '.join(PROVIDERS)}.", 503)
-    return PROVIDERS[provider](model, system, prompt, schema)
+    return PROVIDERS[provider](model, *question)
 
 
-def generate[T: BaseModel](system: str, prompt: str, schema: type[T], use_backup: bool = True) -> T:
-    """Ask the chosen AI for an answer in the shape of `schema`."""
-    question = (system, prompt, schema.model_json_schema())
+def generate[T: BaseModel](system: str, prompt: str, schema: type[T], use_backup: bool = True, picture: Picture | None = None, model: str | None = None) -> T:
+    """Ask the chosen AI for an answer in the shape of `schema`. `model` is used instead of AI_MODEL."""
+    question = (system, prompt, schema.model_json_schema(), picture)
     try:
-        text = _ask(os.getenv("AI_PROVIDER") or "gemini", os.getenv("AI_MODEL") or "gemini-3.5-flash-lite", *question)
+        text = _ask(os.getenv("AI_PROVIDER") or "gemini", model or os.getenv("AI_MODEL") or "gemini-3.5-flash-lite", *question)
     except AIError as e:
         provider, model = os.getenv("AI_FALLBACK_PROVIDER"), os.getenv("AI_FALLBACK_MODEL")
         if not (use_backup and e.use_fallback and provider and model):

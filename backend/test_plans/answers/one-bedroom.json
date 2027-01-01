@@ -1,0 +1,178 @@
+{
+ "rooms": [
+  {
+   "number": 1,
+   "name": "LIVING ROOM",
+   "kind": "living",
+   "size_text": "3300 x 4200",
+   "box_2d": [
+    104,
+    133,
+    541,
+    573
+   ]
+  },
+  {
+   "number": 2,
+   "name": "KITCHEN",
+   "kind": "kitchen",
+   "size_text": "2100 x 2400",
+   "box_2d": [
+    104,
+    587,
+    354,
+    867
+   ]
+  },
+  {
+   "number": 3,
+   "name": "TOILET",
+   "kind": "bathroom",
+   "size_text": "2100 x 1680",
+   "box_2d": [
+    366,
+    587,
+    541,
+    867
+   ]
+  },
+  {
+   "number": 4,
+   "name": "BEDROOM",
+   "kind": "bedroom",
+   "size_text": "3300 x 3300",
+   "box_2d": [
+    553,
+    133,
+    897,
+    573
+   ]
+  },
+  {
+   "number": 5,
+   "name": "BALCONY",
+   "kind": "balcony",
+   "size_text": "1200 x 3300",
+   "box_2d": [
+    553,
+    587,
+    897,
+    748
+   ]
+  }
+ ],
+ "openings": [
+  {
+   "type": "mainDoor",
+   "rooms": [
+    1
+   ],
+   "box_2d": [
+    80,
+    173,
+    104,
+    307
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    1
+   ],
+   "box_2d": [
+    228,
+    102,
+    417,
+    133
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    1,
+    2
+   ],
+   "box_2d": [
+    239,
+    573,
+    333,
+    587
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    2
+   ],
+   "box_2d": [
+    166,
+    867,
+    292,
+    898
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    1,
+    3
+   ],
+   "box_2d": [
+    437,
+    573,
+    515,
+    587
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    3
+   ],
+   "box_2d": [
+    417,
+    867,
+    490,
+    898
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    1,
+    4
+   ],
+   "box_2d": [
+    541,
+    424,
+    553,
+    547
+   ]
+  },
+  {
+   "type": "door",
+   "rooms": [
+    4,
+    5
+   ],
+   "box_2d": [
+    666,
+    573,
+    760,
+    587
+   ]
+  },
+  {
+   "type": "window",
+   "rooms": [
+    4
+   ],
+   "box_2d": [
+    897,
+    240,
+    921,
+    453
+   ]
+  }
+ ]
+}

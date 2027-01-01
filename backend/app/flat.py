@@ -1,4 +1,4 @@
-"""The rooms of the sample flat, from shared/flat.json. frontend/src/data/flat.ts works out the same things."""
+"""Floor plans: a list of rooms, in the format of shared/flat.json. frontend/src/data/flat.ts works out the same things."""
 import json
 from dataclasses import dataclass
 from functools import cached_property
@@ -8,8 +8,12 @@ from .shared_files import SHARED
 _flat = json.loads((SHARED / "flat.json").read_text(encoding="utf-8"))
 
 WALKWAY: float = _flat["walkway"]
-_HEIGHT: float = _flat["height"]
-_NAMES: dict[str, str] = {r["id"]: r["name"].lower() for r in _flat["rooms"]}
+WALL: float = _flat["wall"]  # between two rooms
+HEIGHT: float = _flat["height"]
+ROOM_SIZE: list[float] = _flat["roomSize"]  # smallest and largest width or depth
+OPENING_WIDTHS: dict[str, list[float]] = _flat["openingWidths"]
+FURNISHED_KINDS: dict[str, list[str]] = _flat["furnishedKinds"]
+KINDS = (*FURNISHED_KINDS, "bathroom", "passage", "balcony", "other")
 
 
 @dataclass(frozen=True)
@@ -27,14 +31,18 @@ class Entry:
 @dataclass(frozen=True)
 class Room:
     id: str
-    kind: str  # living, dining, kitchen, bedroom or bathroom
+    kind: str  # one of KINDS
     name: str
     x: float  # inner top-left corner in the flat
     z: float
     w: float
     d: float
-    furnished: bool
     openings: list[dict]
+    names: dict[str, str]  # of all rooms of the home, by id
+
+    def suits(self, item: dict) -> bool:
+        """Whether an item of the catalogue belongs in this kind of room."""
+        return any(kind in item["rooms"] for kind in FURNISHED_KINDS.get(self.kind, []))
 
     @cached_property
     def entries(self) -> list[Entry]:
@@ -51,14 +59,14 @@ class Room:
             "E": (self.w - depth, a, self.w, b),
         }[o["side"]]
         if "leadsTo" in o:
-            name = _NAMES[o["leadsTo"]]
+            name = self.names[o["leadsTo"]].lower()
             return Entry(name, f"Blocks the way to the {name}", x0, z0, x1, z1)
         return Entry("main door", "Blocks the main door", x0, z0, x1, z1)
 
     @property
     def wall_area(self) -> float:
         openings = sum((o["to"] - o["from"]) * (o["head"] - o["sill"]) for o in self.openings)
-        return 2 * (self.w + self.d) * _HEIGHT - openings
+        return 2 * (self.w + self.d) * HEIGHT - openings
 
     def window_spot(self, size: list[float]) -> dict | None:
         """Where an item of this size hangs at the room's window, or None if it cannot."""
@@ -78,6 +86,19 @@ class Room:
         }[o["side"]]
 
 
-ROOMS: dict[str, Room] = {r["id"]: Room(**r) for r in _flat["rooms"]}
-LIVING = ROOMS["living"]
-FURNISHED = [r for r in ROOMS.values() if r.furnished]  # bathrooms cost nothing
+class Home:
+    """One flat. `plan` is the list of rooms as it is saved and sent."""
+
+    def __init__(self, plan: list[dict]):
+        self.plan = plan
+        names = {r["id"]: r["name"] for r in plan}
+        self.rooms = {r["id"]: Room(**r, names=names) for r in plan}
+        self.furnished = [r for r in self.rooms.values() if r.kind in FURNISHED_KINDS]  # the others cost nothing
+
+
+SAMPLE = Home(_flat["rooms"])
+
+
+def with_plan(saved: dict) -> dict:
+    """What was saved before homes had their own plan belongs to the sample flat."""
+    return {"rooms": SAMPLE.plan, **saved}

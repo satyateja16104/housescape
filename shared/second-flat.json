@@ -1,0 +1,65 @@
+{
+  "about": "Another invented flat, for the tests only: a living room with a dining table in it, a passage, a utility room and a balcony, and a main door on the west wall. Same format as flat.json.",
+  "rooms": [
+    {
+      "id": "livingDining", "kind": "livingDining", "name": "Living and dining", "x": 0, "z": 0, "w": 5.0, "d": 3.6,
+      "openings": [
+        { "side": "W", "from": 0.3, "to": 1.3, "sill": 0, "head": 2.1, "type": "door" },
+        { "side": "S", "from": 3.5, "to": 4.5, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "passage" },
+        { "side": "N", "from": 1.5, "to": 3.5, "sill": 0.9, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "passage", "kind": "passage", "name": "Passage", "x": 2.72, "z": 3.72, "w": 6.0, "d": 1.1,
+      "openings": [
+        { "side": "N", "from": 0.78, "to": 1.78, "sill": 0, "head": 2.8, "type": "gap", "leadsTo": "livingDining" },
+        { "side": "N", "from": 2.78, "to": 3.68, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom1" },
+        { "side": "W", "from": 0.18, "to": 0.98, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "kitchen" },
+        { "side": "S", "from": 0.28, "to": 1.03, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bathroom1" },
+        { "side": "S", "from": 2.78, "to": 3.68, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom2" }
+      ]
+    },
+    {
+      "id": "kitchen", "kind": "kitchen", "name": "Kitchen", "x": 0, "z": 3.72, "w": 2.6, "d": 3.0,
+      "openings": [
+        { "side": "E", "from": 0.18, "to": 0.98, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "passage" },
+        { "side": "S", "from": 0.5, "to": 1.25, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "other1" },
+        { "side": "W", "from": 1.0, "to": 2.2, "sill": 1.05, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "other1", "kind": "other", "name": "Utility", "x": 0, "z": 6.84, "w": 2.6, "d": 1.06,
+      "openings": [
+        { "side": "N", "from": 0.5, "to": 1.25, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "kitchen" }
+      ]
+    },
+    {
+      "id": "bedroom1", "kind": "bedroom", "name": "Main bedroom", "x": 5.12, "z": 0, "w": 3.6, "d": 3.6,
+      "openings": [
+        { "side": "S", "from": 0.38, "to": 1.28, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "passage" },
+        { "side": "E", "from": 2.4, "to": 3.3, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "balcony1" },
+        { "side": "N", "from": 0.85, "to": 2.65, "sill": 0.9, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "balcony1", "kind": "balcony", "name": "Balcony", "x": 8.84, "z": 0, "w": 1.2, "d": 3.6,
+      "openings": [
+        { "side": "W", "from": 2.4, "to": 3.3, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "bedroom1" }
+      ]
+    },
+    {
+      "id": "bathroom1", "kind": "bathroom", "name": "Bathroom", "x": 2.72, "z": 4.94, "w": 1.5, "d": 2.96,
+      "openings": [
+        { "side": "N", "from": 0.28, "to": 1.03, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "passage" },
+        { "side": "S", "from": 0.45, "to": 1.05, "sill": 1.5, "head": 2.1, "type": "window" }
+      ]
+    },
+    {
+      "id": "bedroom2", "kind": "bedroom", "name": "Second bedroom", "x": 4.34, "z": 4.94, "w": 4.38, "d": 2.96,
+      "openings": [
+        { "side": "N", "from": 1.16, "to": 2.06, "sill": 0, "head": 2.1, "type": "door", "leadsTo": "passage" },
+        { "side": "S", "from": 1.2, "to": 3.0, "sill": 0.9, "head": 2.1, "type": "window" }
+      ]
+    }
+  ]
+}

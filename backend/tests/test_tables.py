@@ -14,6 +14,7 @@ def add_project(db):
         "insert into versions (project_id, design, budget, city, label) values (%s, %s, 800000, 'Pune', 'First')",
         [project, Jsonb({"items": []})],
     )
+    db.execute("insert into homes (user_id, name, rooms) values (%s, 'Home', '[]')", [user])
     db.execute("insert into jobs (user_id, project_id, kind, request) values (%s, %s, 'brief', '{}')", [user, project])
     return user, project
 
@@ -21,12 +22,12 @@ def add_project(db):
 def test_deleting_a_user_deletes_everything_of_theirs(db):
     user, project = add_project(db)
     db.execute("delete from auth.users where id = %s", [user])
-    for table, column, id_ in (("projects", "user_id", user), ("versions", "project_id", project), ("jobs", "user_id", user)):
+    for table, column, id_ in (("homes", "user_id", user), ("projects", "user_id", user), ("versions", "project_id", project), ("jobs", "user_id", user)):
         assert db.execute(f"select count(*) from {table} where {column} = %s", [id_]).fetchone() == (0,)
 
 
 @pytest.mark.parametrize("role", ["anon", "authenticated"])
-@pytest.mark.parametrize("table", ["projects", "versions", "jobs", "migrations"])
+@pytest.mark.parametrize("table", ["homes", "projects", "versions", "jobs", "migrations"])
 def test_the_browser_keys_cannot_read_the_tables(db, role, table):
     add_project(db)
     db.execute(f"set local role {role}")
