@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { get, post, remove } from '../lib/api'
+import { get, post, put, remove } from '../lib/api'
 import { flatPrice, inr } from '../lib/cost'
 import { useLogin } from '../lib/login'
 import { useStore, type Design } from '../store'
 import { NeedsLogin } from './Login'
+import { ShareLink } from './ShareLink'
 
 interface Version { id: string; label: string; created_at: string }
-interface Project { id: string; name: string; versions: Version[] }
+interface Project { id: string; name: string; share_code: string | null; versions: Version[] }
 
 const when = (time: string) => new Date(time).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
@@ -64,6 +65,17 @@ function SavedDesigns() {
     })
   }
 
+  const turnLinkOn = (project: Project) => run(async () => {
+    await put(`/api/projects/${project.id}/share`)
+    setProjects(await list())
+    return ''
+  })
+  const turnLinkOff = (project: Project) => run(async () => {
+    await remove(`/api/projects/${project.id}/share`)
+    setProjects(await list())
+    return `The link to ${project.name} does not work any more.`
+  })
+
   return (
     <>
       <form onSubmit={(e) => { e.preventDefault(); void save() }}>
@@ -87,6 +99,7 @@ function SavedDesigns() {
               <ul>{p.versions.map((v) => (
                 <li key={v.id} className="row"><span>{v.label}<small>{when(v.created_at)}</small></span><button disabled={busy} onClick={() => void restore(p, v)}>Open</button></li>
               ))}</ul>
+              <ShareLink key={p.share_code} code={p.share_code} busy={busy} onTurnOn={() => void turnLinkOn(p)} onTurnOff={() => void turnLinkOff(p)} />
               <div className="actions"><button className="danger" disabled={busy} onClick={() => deleteProject(p)}>Delete project</button></div>
             </div>}
           </li>

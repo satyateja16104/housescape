@@ -2,6 +2,7 @@ import { memo, useEffect } from 'react'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CATALOGUE } from '../data/catalogue'
+import { SHARED_CODE } from '../lib/share'
 import { useStore, type Item } from '../store'
 import { HitBox, Model } from './Furniture'
 
@@ -26,10 +27,14 @@ export const FurnitureItem = memo(function FurnitureItem({ item, problem }: { it
     startDrag(item.id)
   }
   const click = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (e.delta < 5) select(item.id) }
+  const handlers = SHARED_CODE ? {} : {
+    onPointerDown: down, onClick: click,
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); document.body.style.cursor = 'grab' },
+    onPointerOut: () => { document.body.style.cursor = '' },
+  }
 
   return (
-    <group position={[item.x, 0, item.z]} rotation-y={item.rot * RAD} onPointerDown={down} onClick={click}
-      onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'grab' }} onPointerOut={() => (document.body.style.cursor = '')}>
+    <group position={[item.x, 0, item.z]} rotation-y={item.rot * RAD} {...handlers}>
       <Model type={item.type} level={item.level} color={item.color} />
       <HitBox type={item.type} />
       {(selected || problem) && (

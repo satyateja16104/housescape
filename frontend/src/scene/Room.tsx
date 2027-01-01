@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -131,6 +131,13 @@ function DoorSwing({ plan }: { plan: RoomPlan }) {
   )
 }
 
+/** Waits for the first drawn frame: Html breaks when it is made while the page itself is still being put together. */
+function RoomLabel({ position, name, picked }: { position: [number, number, number]; name: string; picked: boolean }) {
+  const [drawn, setDrawn] = useState(false)
+  useFrame(() => { if (!drawn) setDrawn(true) })
+  return drawn && <Html position={position} center zIndexRange={[1, 0]} className={picked ? 'room-label picked' : 'room-label'}>{name}</Html>
+}
+
 /** One room of the flat with its furniture. */
 export function Room({ plan, view }: { plan: RoomPlan; view: View }) {
   const items = useRoomItems(plan.id)
@@ -152,7 +159,7 @@ export function Room({ plan, view }: { plan: RoomPlan; view: View }) {
           <planeGeometry args={[w, d]} /><meshBasicMaterial color="#12a08d" transparent opacity={0.22} depthWrite={false} />
         </mesh>
       )}
-      {view === 'flat' && <Html position={[middle[0], 0.1, middle[1]]} center zIndexRange={[1, 0]} className={picked ? 'room-label picked' : 'room-label'}>{plan.name}</Html>}
+      {view === 'flat' && <RoomLabel position={[middle[0], 0.1, middle[1]]} name={plan.name} picked={picked} />}
       {items.map((i) => <FurnitureItem key={i.id} item={i} problem={!!issues[i.id]} />)}
     </group>
   )

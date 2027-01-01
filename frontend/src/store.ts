@@ -1,10 +1,11 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { useShallow } from 'zustand/react/shallow'
 import { CATALOGUE, type FloorId, type ItemType, type Level } from './data/catalogue'
 import { LIVING, roomById } from './data/flat'
 import { STARTER } from './data/starterDesign'
 import { findSpot, placeInRoom } from './lib/layout'
+import { SHARED_CODE } from './lib/share'
 
 /** x and z are measured from the corner of the item's room. */
 export interface Item { id: string; room: string; type: ItemType; level: Level; color: string; x: number; z: number; rot: number }
@@ -44,6 +45,9 @@ interface State {
   pickRoom: (room: string) => void
   set: (patch: Partial<Pick<State, 'view' | 'budget' | 'city' | 'room' | 'project'>>) => void
 }
+
+/** Someone else's design must not replace the visitor's own in the browser. */
+const nowhere = createJSONStorage(() => ({ getItem: () => null, setItem: () => {}, removeItem: () => {} }))
 
 let beforeDrag: Design | null = null
 const patchItem = (d: Design, id: string, patch: Partial<Item>): Design => ({
@@ -117,6 +121,7 @@ export const useStore = create<State>()(
     }),
     {
       name: 'housescape-room',
+      ...(SHARED_CODE && { storage: nowhere }),
       version: 4, // raise it when the flat changes: saved furniture would no longer fit
       partialize: ({ design, budget, city, project }) => ({ design, budget, city, project }),
       migrate: (saved) => ({ design: STARTER, city: (saved as Pick<State, 'city'>).city }), // older budgets were for one room

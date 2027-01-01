@@ -56,6 +56,9 @@ textarea { display: block; width: 100%; padding: 8px 10px; border: 1px solid var
 .changes .row > b { flex: none; }
 .link { padding: 0; border: 0; background: none; color: var(--main); font-size: 14px; text-decoration: underline; }
 .progress { margin-top: 12px; font-weight: 600; color: var(--main); }
+.note + .actions { margin-top: 12px; }
+.message { max-width: 480px; margin: 20vh auto 0; padding: 0 20px; display: grid; gap: 12px; }
+a { color: var(--main); }
 .answer { margin: 12px 0; }
 form + div .issue { padding-top: 10px; }
 .note { margin-top: 12px; font-size: 14px; color: var(--soft); }
