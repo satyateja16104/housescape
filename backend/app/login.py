@@ -7,6 +7,8 @@ import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+CLOCKS_DIFFER = 30  # seconds; without this, a new login is refused by a server whose clock is a little behind
+
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -27,7 +29,7 @@ def user_id(login: Annotated[HTTPAuthorizationCredentials | None, Depends(_beare
         key = _public_keys(supabase).get_signing_key_from_jwt(login.credentials)
         claims = jwt.decode(
             login.credentials, key, algorithms=["ES256"], audience="authenticated", issuer=f"{supabase}/auth/v1",
-            options={"require": ["exp", "sub"]},
+            options={"require": ["exp", "sub"]}, leeway=CLOCKS_DIFFER,
         )
     except jwt.PyJWKClientConnectionError as e:
         raise HTTPException(503, "The login service cannot be reached. Try again in a minute.") from e

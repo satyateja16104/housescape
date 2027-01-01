@@ -1,6 +1,6 @@
 # Housescape: handoff
 
-Updated 28 December 2026, at the end of build step 3. Read this first, then `REQUIREMENTS.md` (scope and build order). `REQUIREMENTS-v1.md` is an older, larger scope: ignore it.
+Updated 1 January 2027, at the end of build step 4. Read this first, then `REQUIREMENTS.md` (scope and build order). `REQUIREMENTS-v1.md` is an older, larger scope: ignore it.
 
 ## The project in short
 
@@ -25,8 +25,9 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
 | 3. Whole flat and chat editing | Done: 5 of 5 flat briefs and 5 of 5 chat requests pass |
-| 4. Login, versions, sharing, background jobs | In progress: parts 1 to 5 of 6 built |
-| 5 and 6 | Not started |
+| 4. Login, versions, sharing, background jobs | Done; checked with a real login and the real database |
+| 5. Evaluation, deployment, demo video | **Next** |
+| 6. Floor-plan upload | Not started |
 
 ### What works
 - An invented 2BHK: living room, dining area, kitchen and two bedrooms, furnished. Two bathrooms are shown but not furnished.
@@ -39,7 +40,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - The design is saved in the browser (localStorage). With a login it can also be saved as a project with versions.
 
 ### Checked
-- 36 frontend tests and 187 backend tests pass; the production build passes.
+- 36 frontend tests and 189 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again; live steps, a refresh in the middle of a brief and of a chat edit, and a server that is killed in the middle of a brief; a view-only link, opened, tried to change, and turned off. No console errors.
 
 ### Not checked, or open
@@ -47,7 +48,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 2. The red warning outline, phone layout and keyboard shortcuts have not been looked at in the browser.
 3. **Furniture prices are placeholders.** Only the paint rate has a source (Livspace, from ₹18 per sq ft). Real prices need a source and date.
 4. Lint shows 6 warnings about changing the camera and renderer directly. That is normal for React Three Fiber.
-5. The app is one 1.6 MB bundle (525 KB gzipped). Fine for now.
+5. The app is one 1.9 MB bundle (596 KB gzipped). Fine for now.
 
 ## Code map (`frontend/src`)
 
@@ -138,7 +139,18 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 - Keep `CLAUDE.md` and the flat's own files (`index.html`, `layout.html`, `Satya_Flat.skp`) out of the repo. They sit one folder up.
 - **Never put the user's real home measurements in the repo.** Use invented sizes for every room.
 
-## Next: step 4, login, versions, sharing and background jobs
+## Next: step 5, evaluation, deployment and demo video
+
+Finished when a stranger can use the live link. From `REQUIREMENTS.md`: 20 test briefs, tests in GitHub Actions, hosting on Cloudflare Pages and Render, a README with the results, a demo video. Collected during step 4:
+
+- **Accounts:** the user has to create the Cloudflare and Render accounts. Publishing the Google login needs a home page and a privacy policy page; the policy has to say that briefs and chat requests are stored, and that Google may use them.
+- **Addresses:** the live address goes into Supabase (Site URL and redirect URLs) and the Google client. The page and the backend are on different hosts then, so the frontend needs the backend's address and the backend has to allow the page (CORS). Today both are one address through Vite.
+- **Databases:** give the laptop its own database once the app is live, or both take jobs from one queue.
+- **Free hosts:** a daily request so that Supabase does not pause; text for the minute that Render needs to wake up; the solver's 3 s limit as a setting, tried on 0.1 CPU.
+- **Limits:** nothing limits how often a view-only link is opened.
+- **Still missing:** a README for the repository (`frontend/README.md` is the template's), real prices, a look at the phone layout.
+
+## Step 4, login, versions, sharing and background jobs (built)
 
 Planned on 28 December 2026. Finished when a design survives a refresh and can be shared. It covers JB-1 to JB-4 and AC-1 to AC-5 in `REQUIREMENTS.md`.
 
@@ -153,9 +165,7 @@ One pull request per part:
 | 3 | Briefs and chat edits as background jobs, with a daily limit (JB-1, JB-4, AC-5) | A job finishes with the browser closed. A failed job can be tried again. The request over the limit is refused with a clear message | Built |
 | 4 | Live progress (JB-2, JB-3) | The steps show as they happen, and a refresh in the middle shows the current step and then the result | Built |
 | 5 | View-only link (AC-4) | A stranger can open the link without login, cannot edit, and loses nothing of their own design. The link stops working when it is turned off | Built |
-| 6 | Rerun everything, update these notes | All tests, briefs and chat requests pass | |
-
-If time runs short, cut part 5 first, then part 2 (`REQUIREMENTS.md`, section 12).
+| 6 | Rerun everything, update these notes | All tests, briefs and chat requests pass | Done |
 
 ### Decisions
 
@@ -186,6 +196,10 @@ Users are in Supabase's own `auth.users`. Deleting a user deletes the rest. The 
 
 New packages: `psycopg[binary,pool]` and `PyJWT[crypto]` for the backend, `@supabase/supabase-js` for the frontend.
 
+Part 6, the rerun on merged `main`, 1 January 2027: 189 backend and 36 frontend tests, the build, 5 of 5 flat briefs and 5 of 5 chat requests passed, each on the first try, in 3 to 7 s. Rs 8 lakh gave Rs 6.0 lakh and Rs 18 lakh Rs 11.5 lakh for the same brief. Both databases have all migrations; `npm audit` found nothing.
+
+The real login, 1 January 2027: a brief ran, went on after a refresh and was saved; a view-only link opened without a login and ended when it was turned off. It found one bug that a made-up user could not: this laptop's clock is 3.65 s behind Supabase's, so a brand-new login was refused for a few seconds ("Your login has ended"). `CLOCKS_DIFFER` in `backend/app/login.py` now allows 30 s.
+
 Notes from part 5, 1 January 2027:
 - A link is `/#view=` and a random code of 128 bits. The part after the # is not sent to the host, so it does not end up in its logs.
 - A stranger gets the name, the latest saved version, the city and the date. Not the budget, the notes of the versions or the owner. A project that a brief made is named after the brief, so its first words are visible too.
@@ -210,14 +224,12 @@ Notes from part 3, 30 December 2026:
 - Two workers run side by side. The limits are `AI_LIMIT_PER_USER` and `AI_LIMIT_TOTAL` in `backend/.env`.
 - Briefs and chat requests stay in the `jobs` table until the user is deleted. The privacy page (step 5) has to say so.
 - `run_test_briefs.py` and `run_test_edits.py` call the agents directly, so they need no login and do not count. They still show whether the AI does its job.
-- Checked with the test database and a made-up user, not yet with a real login.
 
 Notes from part 2, 30 December 2026:
 - A project always has at least one version. A user can keep 20 projects with 50 versions each; the numbers are in `backend/app/projects.py`.
 - Opening a version is one undo step for the furniture. Undo does not bring back the budget and city from before.
 - Projects cannot be renamed, and single versions cannot be deleted.
 - Logging out forgets which project was open. The design stays on screen.
-- Checked in the browser with the test database and a made-up user, not yet with a real login and the real database together.
 
 ### Limits of the free plans, checked on 28 December 2026
 
@@ -227,8 +239,6 @@ Notes from part 2, 30 December 2026:
 | Supabase's direct database address is IPv6 only on the free plan | Use the "Session pooler" address |
 | Render's free service sleeps after 15 minutes and takes about a minute to wake | Show "waking up" in the login and AI parts; the 3D view does not wait |
 | Render's free service has 0.1 CPU and 512 MB, and can restart at any time | The backend used 135 MB, and placing a whole flat 0.7 s of CPU, so perhaps 7 s there. The solver's 3 s limit is wall time: make it a setting and check it in step 5 |
-
-For step 5: publishing the Google login app needs a live home page and a privacy policy page. Until then it stays in Testing.
 
 Notes from part 1, 30 December 2026, checked with a real Google login:
 - `backend/migrate.py` runs the new files in `backend/migrations/`; `--test` does it for the test project. Never change a file that has run: add a new one.

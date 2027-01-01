@@ -37,17 +37,22 @@ def test_lets_a_logged_in_user_in(ask):
     assert (r.status_code, r.json()) == (202, {"id": "user-1"})
 
 
+def test_lets_a_new_login_in_when_the_clocks_differ(ask):
+    assert ask(token(iat=time.time() + 5)).status_code == 202
+
+
 @pytest.mark.parametrize("sent", [
     None, "nonsense",
     token(OTHER_KEY),
     token(exp=time.time() - 60),
     token(exp=None),
+    token(iat=time.time() + 600),
     token(sub=None),
     token(aud="anon"),
     token(iss="https://other.supabase.co/auth/v1"),
     token("a-secret-that-is-long-enough-for-hs256", "HS256"),
     token(None, "none"),
-], ids=["missing", "nonsense", "forged", "expired", "no end", "no user", "audience", "other project", "other algorithm", "unsigned"])
+], ids=["missing", "nonsense", "forged", "expired", "no end", "far in the future", "no user", "audience", "other project", "other algorithm", "unsigned"])
 def test_keeps_everyone_else_out(ask, sent):
     r = ask(sent)
     assert r.status_code == 401 and "og in" in r.json()["detail"]
