@@ -4,7 +4,7 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from . import jobs, projects, worker
+from . import jobs, projects, sharing, worker
 
 
 @asynccontextmanager
@@ -15,6 +15,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Housescape", lifespan=lifespan)
 app.include_router(projects.router)
+app.include_router(sharing.router)
 app.include_router(jobs.router)
 
 

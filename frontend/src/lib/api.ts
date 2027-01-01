@@ -21,6 +21,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
 /** Ask the backend for something. These throw Refused. */
 export const get = async <T>(path: string): Promise<T> => (await send('GET', path)).json()
 export const post = async <T>(path: string, body: unknown): Promise<T> => (await send('POST', path, body)).json()
+export const put = async <T>(path: string): Promise<T> => (await send('PUT', path)).json()
 export const remove = async (path: string): Promise<void> => { await send('DELETE', path) }
 
 const SILENT_FOR = 15000 // ms; the server sends something every 5 seconds (jobs.py)

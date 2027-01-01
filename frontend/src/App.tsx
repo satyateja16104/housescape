@@ -4,6 +4,7 @@ import { Scene } from './scene/Scene'
 import { useStore, type View } from './store'
 import { Login } from './ui/Login'
 import { Panel } from './ui/Panel'
+import { ViewSwitch } from './ui/ViewSwitch'
 
 function useShortcuts() {
   useEffect(() => {
@@ -29,13 +30,12 @@ const HINTS: Record<View, string> = {
   room: 'Drag furniture to move it. Press R to turn it. Drag the background to look around.',
   walk: 'Drag to look around. Use W A S D or the arrow keys to walk through the flat.',
 }
-const VIEWS: { id: View; name: string }[] = [{ id: 'flat', name: 'Whole flat' }, { id: 'room', name: 'One room' }, { id: 'walk', name: 'Walk inside' }]
 
 export default function App() {
   useShortcuts()
   const room = useStore((s) => roomById(s.room))
   const view = useStore((s) => s.view), canUndo = useStore((s) => s.past.length > 0), canRedo = useStore((s) => s.future.length > 0)
-  const { set, undo, redo, reset } = useStore.getState()
+  const { undo, redo, reset } = useStore.getState()
   return (
     <div className="app">
       <main>
@@ -45,9 +45,7 @@ export default function App() {
             <h1>Housescape</h1>
             <p>{room.name}, {Math.round(room.w * 1000)} × {Math.round(room.d * 1000)} mm</p>
           </div>
-          <div className="segments" role="group" aria-label="View">
-            {VIEWS.map((v) => <button key={v.id} aria-pressed={view === v.id} onClick={() => set({ view: v.id })}>{v.name}</button>)}
-          </div>
+          <ViewSwitch />
           <div className="actions">
             <button onClick={undo} disabled={!canUndo}>Undo</button>
             <button onClick={redo} disabled={!canRedo}>Redo</button>

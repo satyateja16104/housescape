@@ -55,7 +55,7 @@ function useRoomIssues(room: RoomPlan, items: Item[]) {
   }, [room, items])
 }
 
-function RoomButton({ room }: { room: RoomPlan }) {
+export function RoomButton({ room }: { room: RoomPlan }) {
   const items = useRoomItems(room.id), city = useStore((s) => s.city), picked = useStore((s) => s.room === room.id)
   const { byItem, ofRoom } = useRoomIssues(room, items)
   const problem = ofRoom.length > 0 || Object.keys(byItem).length > 0

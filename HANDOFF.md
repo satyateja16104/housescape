@@ -25,7 +25,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
 | 3. Whole flat and chat editing | Done: 5 of 5 flat briefs and 5 of 5 chat requests pass |
-| 4. Login, versions, sharing, background jobs | In progress: parts 1 to 4 of 6 built |
+| 4. Login, versions, sharing, background jobs | In progress: parts 1 to 5 of 6 built |
 | 5 and 6 | Not started |
 
 ### What works
@@ -39,8 +39,8 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - The design is saved in the browser (localStorage). With a login it can also be saved as a project with versions.
 
 ### Checked
-- 36 frontend tests and 176 backend tests pass; the production build passes.
-- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again; live steps, a refresh in the middle of a brief and of a chat edit, and a server that is killed in the middle of a brief. No console errors.
+- 36 frontend tests and 187 backend tests pass; the production build passes.
+- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again; live steps, a refresh in the middle of a brief and of a chat edit, and a server that is killed in the middle of a brief; a view-only link, opened, tried to change, and turned off. No console errors.
 
 ### Not checked, or open
 1. **Speed** on the Iris Xe, everything Premium, measured per frame on 28 December 2026: 17 ms for one room, 23 ms for the whole flat, 23 to 27 ms walking (the target of 30 fps allows 33 ms). Shadows are only worked out when the design changes; keep that.
@@ -60,6 +60,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `lib/api.ts` | Requests to the backend, with the login token |
 | `lib/jobs.ts`, `ui/JobError.tsx` | Start an AI request, follow its steps, go on after a refresh, try it again |
 | `lib/draft.ts` | Typed text that survives leaving the page to log in |
+| `SharedApp.tsx`, `lib/share.ts`, `ui/ShareLink.tsx` | The view-only page, its address, and the buttons that make and end a link |
 | `ui/Projects.tsx` | Save, open and delete projects and versions |
 | `lib/login.ts`, `ui/Login.tsx` | Google login through Supabase, and its buttons |
 | `lib/walking.ts` | Where you can stand in the walk view |
@@ -87,6 +88,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `app/shared_files.py` | Path of the shared JSON |
 | `app/jobs.py` | Add, follow and retry AI requests, and the daily limit |
 | `app/worker.py` | Does the waiting jobs, in threads of the service |
+| `app/sharing.py` | Turn a view-only link on and off, and open it without a login |
 | `app/projects.py` | Projects and versions: list, save, open, delete |
 | `app/database.py` | The connections to the database |
 | `app/design_format.py` | A design as the frontend sends it, checked before it is used or saved |
@@ -150,7 +152,7 @@ One pull request per part:
 | 2 | Projects and saved versions (AC-2, AC-3) | Save, reopen on another browser, restore as one undo step. A test shows that one user cannot read or change another's project | Built |
 | 3 | Briefs and chat edits as background jobs, with a daily limit (JB-1, JB-4, AC-5) | A job finishes with the browser closed. A failed job can be tried again. The request over the limit is refused with a clear message | Built |
 | 4 | Live progress (JB-2, JB-3) | The steps show as they happen, and a refresh in the middle shows the current step and then the result | Built |
-| 5 | View-only link (AC-4) | A stranger can open the link without login, cannot edit, and loses nothing of their own design. The link stops working when it is turned off | |
+| 5 | View-only link (AC-4) | A stranger can open the link without login, cannot edit, and loses nothing of their own design. The link stops working when it is turned off | Built |
 | 6 | Rerun everything, update these notes | All tests, briefs and chat requests pass | |
 
 If time runs short, cut part 5 first, then part 2 (`REQUIREMENTS.md`, section 12).
@@ -183,6 +185,14 @@ If time runs short, cut part 5 first, then part 2 (`REQUIREMENTS.md`, section 12
 Users are in Supabase's own `auth.users`. Deleting a user deletes the rest. The SQL goes in `backend/migrations/`, as numbered files.
 
 New packages: `psycopg[binary,pool]` and `PyJWT[crypto]` for the backend, `@supabase/supabase-js` for the frontend.
+
+Notes from part 5, 1 January 2027:
+- A link is `/#view=` and a random code of 128 bits. The part after the # is not sent to the host, so it does not end up in its logs.
+- A stranger gets the name, the latest saved version, the city and the date. Not the budget, the notes of the versions or the owner. A project that a brief made is named after the brief, so its first words are visible too.
+- Turning a link off deletes the code. Turning it on again makes a new one.
+- The view-only page uses the same store as the app but saves nothing in the browser, so the visitor's own design is safe.
+- Room labels wait for the first drawn frame (`RoomLabel` in `scene/Room.tsx`). Made earlier, one went missing and switching the view broke. Only a page that starts with the whole flat shows this, in the production build too.
+- There is no limit on how often links are opened. Think about it before the app goes live (step 5).
 
 Notes from part 4, 1 January 2027:
 - `GET /api/jobs/{id}/events` sends the job after every change. The server looks at the database every 0.7 seconds, so it does not matter which process does the job. Steps shorter than that are not seen: placing and checking take milliseconds on this laptop, but should show on the slow free host.

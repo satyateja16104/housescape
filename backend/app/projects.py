@@ -33,7 +33,7 @@ def list_projects(user: UserId):
     """The newest first, each with its versions but not the designs in them."""
     with connection() as db:
         return db.execute(
-            """select p.id, p.name, json_agg(json_build_object(
+            """select p.id, p.name, p.share_code, json_agg(json_build_object(
                  'id', v.id, 'label', v.label, 'created_at', v.created_at) order by v.created_at desc) as versions
                from projects p join versions v on v.project_id = p.id
                where p.user_id = %s group by p.id order by max(v.created_at) desc""",
