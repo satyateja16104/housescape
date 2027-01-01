@@ -1,61 +1,49 @@
-import { useEffect } from 'react'
-import { roomById } from './data/flat'
-import { Scene } from './scene/Scene'
-import { useStore, type View } from './store'
-import { Login } from './ui/Login'
-import { Panel } from './ui/Panel'
-import { ViewSwitch } from './ui/ViewSwitch'
+import { lazy, Suspense, useEffect } from 'react'
+import { useLogin } from './lib/login'
+import { useRoute, type Page } from './lib/route'
+import { SHARED_CODE } from './lib/share'
+import { EstimatePage } from './pages/EstimatePage'
+import { HomePage } from './pages/HomePage'
+import { PlanPage } from './pages/PlanPage'
+import { SavedPage } from './pages/SavedPage'
+import { SignInPage } from './pages/SignInPage'
+import { showDemo } from './store'
+import { NavBar } from './ui/NavBar'
 
-function useShortcuts() {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).matches?.('input, select, textarea')) return
-      const s = useStore.getState(), key = e.key.toLowerCase()
-      if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
-        e.preventDefault()
-        if (key === 'y' || e.shiftKey) s.redo()
-        else s.undo()
-      } else if (e.ctrlKey || e.metaKey || e.altKey) return
-      else if (key === 'escape') s.select(null)
-      else if (s.selected && (key === 'delete' || key === 'backspace')) s.remove(s.selected)
-      else if (s.selected && key === 'r') s.rotate(s.selected, e.shiftKey ? -15 : 15)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+// The 3D code is large, and only these need it.
+const DemoPage = lazy(() => import('./pages/DemoPage'))
+const DesignPage = lazy(() => import('./pages/DesignPage'))
+const SharedApp = lazy(() => import('./SharedApp'))
+
+const TITLES: Record<Page, string> = {
+  '/': 'Housescape', '/design': '3D design · Housescape', '/saved': 'Saved designs · Housescape', '/estimate': 'Price estimate · Housescape',
+  '/plan': 'Check your floor plan · Housescape',
 }
 
-const HINTS: Record<View, string> = {
-  flat: 'Click a room to edit it. Drag the background to look around.',
-  room: 'Drag furniture to move it. Press R to turn it. Drag the background to look around.',
-  walk: 'Drag to look around. Use W A S D or the arrow keys to walk through the flat.',
+if (!SHARED_CODE) {
+  const followLogin = ({ email }: { email?: string | null }) => showDemo(email === null)
+  followLogin(useLogin.getState())
+  useLogin.subscribe(followLogin) // before any page hears of it
+}
+
+/** Visitors get the demo as their home page. Everything else needs an account. */
+function CurrentPage({ page }: { page: Page }) {
+  const email = useLogin((s) => s.email)
+  if (email === undefined) return <p className="page" role="status">One moment…</p>
+  if (email === null) return page === '/' ? <DemoPage /> : <SignInPage />
+  if (page === '/') return <HomePage />
+  if (page === '/saved') return <SavedPage />
+  if (page === '/estimate') return <EstimatePage />
+  if (page === '/plan') return <PlanPage />
+  return <DesignPage />
 }
 
 export default function App() {
-  useShortcuts()
-  const room = useStore((s) => roomById(s.room))
-  const view = useStore((s) => s.view), canUndo = useStore((s) => s.past.length > 0), canRedo = useStore((s) => s.future.length > 0)
-  const { undo, redo, reset } = useStore.getState()
+  const page = useRoute((s) => s.page)
+  useEffect(() => { if (!SHARED_CODE) document.title = TITLES[page] }, [page])
   return (
-    <div className="app">
-      <main>
-        <Scene />
-        <header>
-          <div className="title">
-            <h1>Housescape</h1>
-            <p>{room.name}, {Math.round(room.w * 1000)} × {Math.round(room.d * 1000)} mm</p>
-          </div>
-          <ViewSwitch />
-          <div className="actions">
-            <button onClick={undo} disabled={!canUndo}>Undo</button>
-            <button onClick={redo} disabled={!canRedo}>Redo</button>
-            <button onClick={reset}>Start over</button>
-            <Login />
-          </div>
-        </header>
-        <p className="hint">{HINTS[view]}</p>
-      </main>
-      <Panel />
-    </div>
+    <Suspense fallback={<p className="page" role="status">Opening the 3D view…</p>}>
+      {SHARED_CODE ? <SharedApp code={SHARED_CODE} /> : <><NavBar /><CurrentPage page={page} /></>}
+    </Suspense>
   )
 }

@@ -1,8 +1,10 @@
 """Does the waiting jobs, in threads of this service. A job belongs to the worker that last raised its `tries`."""
+import base64
 import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from textwrap import shorten
 
 import psycopg
@@ -13,6 +15,9 @@ from . import design_agent, edit_agent
 from .ai_provider import AIError
 from .catalogue import flat_price, inr
 from .database import connection
+from .flat import Home, with_plan
+from .plan_builder import build_plan
+from .plan_reader import read_plan
 from .projects import NewVersion, add_project, save_version
 
 WORKERS = 2  # most of the time they wait for the AI
@@ -21,18 +26,19 @@ CHECK_EVERY = 60  # seconds, in case a wake-up was missed
 FINISH_TRIES, FINISH_PAUSE = 10, 6  # tries, and seconds between them
 
 log = logging.getLogger(__name__)
-_work = threading.Semaphore(0)
+_wakes = [threading.Semaphore(0) for _ in range(WORKERS)]
 
 
 def wake() -> None:
-    _work.release()
+    for w in _wakes:  # all of them: not every worker takes every job
+        w.release()
 
 
 def start() -> None:
     if not os.getenv("DATABASE_URL"):
         return
-    for _ in range(WORKERS):
-        threading.Thread(target=_run_forever, daemon=True).start()
+    for n in range(WORKERS):
+        threading.Thread(target=_run_forever, args=[n], daemon=True).start()
 
 
 def requeue() -> None:
@@ -44,12 +50,13 @@ def requeue() -> None:
                where status = 'running'""",
             [MAX_TRIES, MAX_TRIES],
         )
+        db.execute("update jobs set request = '{}' where kind = 'plan' and status = 'failed' and request <> '{}'")  # as in _write
 
 
 _requeued = threading.Lock()
 
 
-def _run_forever() -> None:
+def _run_forever(n: int) -> None:
     while True:
         try:
             if _requeued.acquire(blocking=False):  # stays locked: once per start of the service
@@ -58,20 +65,21 @@ def _run_forever() -> None:
                 except Exception:
                     _requeued.release()
                     raise
-            while run_next():
+            while run_next(plans=n == 0):  # reading a plan takes minutes, so the others stay free for the rest
                 pass
         except Exception:
             log.exception("The worker had a problem")  # the database may be away; try again later
-        _work.acquire(timeout=CHECK_EVERY)
+        _wakes[n].acquire(timeout=CHECK_EVERY)
 
 
-def run_next() -> bool:
-    """Does the oldest waiting job. False if there is none."""
+def run_next(plans: bool = True) -> bool:
+    """Does the oldest waiting job, leaving out floor plans unless `plans`. False if there is none."""
     with connection() as db:
         job = db.execute(
             """update jobs set status = 'running', step = null, tries = tries + 1 where id = (
-                 select id from jobs where status = 'waiting' order by created_at limit 1 for update skip locked)
-               returning id, user_id, project_id, kind, request, tries"""
+                 select id from jobs where status = 'waiting' and (kind <> 'plan' or %s) order by created_at limit 1 for update skip locked)
+               returning id, user_id, project_id, kind, request, tries""",
+            [plans],
         ).fetchone()
     if not job:
         return False
@@ -84,11 +92,7 @@ def run_next() -> bool:
             log.warning("Could not save the progress of job %s", job["id"])  # only for show
 
     try:
-        r = job["request"]
-        if job["kind"] == "brief":
-            result = design_agent.design(r["brief"], r["budget"], r["city"], report=report)
-        else:
-            result = edit_agent.edit(r["request"], r["items"], r["finishes"], r["room"], r["budget"], r["city"], report=report)
+        result = _do(job, report)
     except AIError as e:
         _finish(job, "failed", error=str(e))
     except Exception:
@@ -97,6 +101,18 @@ def run_next() -> bool:
     else:
         _finish(job, "done", result)
     return True
+
+
+def _do(job: dict, report: Callable[[str], None]) -> dict:
+    r = job["request"]
+    if job["kind"] == "plan":
+        report("reading")
+        return build_plan(read_plan(base64.b64decode(r["picture"]), r["mime_type"]), r["shape"])
+    r = with_plan(r)
+    home = Home(r["rooms"])
+    if job["kind"] == "brief":
+        return design_agent.design(home, r["brief"], r["budget"], r["city"], report=report)
+    return edit_agent.edit(home, r["request"], r["items"], r["finishes"], r["room"], r["budget"], r["city"], report=report)
 
 
 def _finish(job: dict, status: str, result: dict | None = None, error: str | None = None) -> None:
@@ -121,6 +137,8 @@ def _write(job: dict, status: str, result: dict | None, error: str | None) -> No
         job |= mine  # the project may have been deleted since
         if result and job["kind"] == "brief":
             result = result | _save(db, job, result["design"])
+        if job["kind"] == "plan":
+            db.execute("update jobs set request = '{}' where id = %s", [job["id"]])  # the picture shows someone's home
         db.execute(
             "update jobs set status = %s, step = null, result = %s, error = %s, finished_at = now() where id = %s",
             [status, result and Jsonb(result), error, job["id"]],
@@ -130,7 +148,7 @@ def _write(job: dict, status: str, result: dict | None, error: str | None) -> No
 def _save(db: psycopg.Connection, job: dict, design: dict) -> dict:
     """A finished brief becomes a version of its project, or a new project."""
     r = job["request"]
-    label = f"{shorten(r['brief'], 80, placeholder='…')}, {inr(flat_price(design['items'], r['city']))}"
+    label = f"{shorten(r['brief'], 80, placeholder='…')}, {inr(flat_price(Home(design['rooms']), design['items'], r['city']))}"
     version = NewVersion(design=design, budget=r["budget"], city=r["city"], label=label)
     try:
         if job["project_id"]:

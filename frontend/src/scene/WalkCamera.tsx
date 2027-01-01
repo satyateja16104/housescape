@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { entries, roomById } from '../data/flat'
+import { entries, isFurnished } from '../data/flat'
 import { canStand, roomAt } from '../lib/walking'
-import { useStore } from '../store'
+import { currentRoom, useStore } from '../store'
 
 const EYE = 1.55, SPEED = 1.7 // metres, metres per second
 const KEYS: Record<string, [number, number]> = {
@@ -13,18 +13,18 @@ const KEYS: Record<string, [number, number]> = {
 /** Walk with the keys, look around by dragging. */
 export function WalkCamera() {
   const { camera, gl, invalidate } = useThree()
-  const visits = useStore((s) => s.visits)
+  const visits = useStore((s) => s.visits), rooms = useStore((s) => s.design.rooms)
   const keys = useRef(new Set<string>())
   const look = useRef({ yaw: 0, pitch: -0.12 })
 
   // Start at the way into the picked room, facing its middle.
   useEffect(() => {
-    const room = roomById(useStore.getState().room), [way] = entries(room)
+    const room = currentRoom(useStore.getState()), [way] = entries(room, rooms)
     const x = (way.x0 + way.x1) / 2, z = (way.z0 + way.z1) / 2
     camera.position.set(room.x + x, EYE, room.z + z)
     look.current = { yaw: Math.atan2(x - room.w / 2, z - room.d / 2), pitch: -0.12 }
     invalidate()
-  }, [camera, invalidate, visits])
+  }, [camera, invalidate, visits, rooms])
 
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera, el = gl.domElement, held = keys.current
@@ -67,10 +67,10 @@ export function WalkCamera() {
       const v = (SPEED * Math.min(delta, 0.05)) / Math.hypot(x, y), p = camera.position
       const dx = (Math.cos(yaw) * x - Math.sin(yaw) * y) * v, dz = (-Math.sin(yaw) * x - Math.cos(yaw) * y) * v
       // try each direction on its own, so you slide along furniture
-      if (canStand(p.x + dx, p.z, p.x, p.z, design.items)) p.x += dx
-      if (canStand(p.x, p.z + dz, p.x, p.z, design.items)) p.z += dz
-      const here = roomAt(p.x, p.z)
-      if (here?.furnished && here.id !== room) set({ room: here.id }) // the panel follows you
+      if (canStand(p.x + dx, p.z, p.x, p.z, design)) p.x += dx
+      if (canStand(p.x, p.z + dz, p.x, p.z, design)) p.z += dz
+      const here = roomAt(design.rooms, p.x, p.z)
+      if (here && isFurnished(here) && here.id !== room) set({ room: here.id }) // the panel follows you
       invalidate()
     }
     camera.rotation.set(pitch, yaw, 0, 'YXZ')

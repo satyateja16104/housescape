@@ -6,7 +6,9 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from .database import connection
-from .design_format import Design, Money
+from .design_format import Design, Money, Name
+from .flat import with_plan
+from .homes import home_of
 from .login import UserId
 
 MAX_PROJECTS = 20  # per user; the free database is small
@@ -21,7 +23,7 @@ class NewVersion(Money):
 
 
 class NewProject(NewVersion):
-    name: str = Field(min_length=1, max_length=80, pattern=r"\S")
+    name: Name
 
 
 def project_not_found() -> HTTPException:
@@ -30,15 +32,19 @@ def project_not_found() -> HTTPException:
 
 @router.get("/projects")
 def list_projects(user: UserId):
-    """The newest first, each with its versions but not the designs in them."""
+    """The newest first, each with its versions. Only the latest one comes with its design."""
     with connection() as db:
-        return db.execute(
-            """select p.id, p.name, p.share_code, json_agg(json_build_object(
-                 'id', v.id, 'label', v.label, 'created_at', v.created_at) order by v.created_at desc) as versions
+        found = db.execute(
+            """select p.id, p.name, p.home_id, p.share_code, json_agg(json_build_object(
+                 'id', v.id, 'label', v.label, 'created_at', v.created_at) order by v.created_at desc) as versions,
+                 (array_agg(json_build_object('design', v.design, 'budget', v.budget, 'city', v.city) order by v.created_at desc))[1] as latest
                from projects p join versions v on v.project_id = p.id
                where p.user_id = %s group by p.id order by max(v.created_at) desc""",
             [user],
         ).fetchall()
+    for project in found:
+        project["latest"]["design"] = with_plan(project["latest"]["design"])
+    return found
 
 
 @router.post("/projects", status_code=201)
@@ -57,19 +63,24 @@ def add_version(project_id: UUID, r: NewVersion, user: UserId):
 def add_project(db, user: str, name: str, version: NewVersion) -> dict:
     if db.execute("select count(*) as n from projects where user_id = %s", [user]).fetchone()["n"] >= MAX_PROJECTS:
         raise HTTPException(409, f"You can keep {MAX_PROJECTS} projects. Delete one first.")
-    project = db.execute("insert into projects (user_id, name) values (%s, %s) returning id", [user, name]).fetchone()
+    project = db.execute(
+        "insert into projects (user_id, name, home_id) values (%s, %s, %s) returning id", [user, name, home_of(db, user, version.design.rooms)]
+    ).fetchone()
     return save_version(db, project["id"], user, version)
 
 
 def save_version(db, project_id: UUID, user: str, r: NewVersion) -> dict:
     """Returns the id and name of the project."""
     project = db.execute(
-        "select name, (select count(*) from versions where project_id = p.id) as n from projects p where id = %s and user_id = %s", [project_id, user]
+        "select name, home_id, (select count(*) from versions where project_id = p.id) as n from projects p where id = %s and user_id = %s",
+        [project_id, user],
     ).fetchone()
     if not project:
         raise project_not_found()
     if project["n"] >= MAX_VERSIONS:
         raise HTTPException(409, f"A project can keep {MAX_VERSIONS} versions. Save this one as a new project.")
+    if home_of(db, user, r.design.rooms) != project["home_id"]:  # undo can go back to the design of another home
+        raise HTTPException(409, f"{project['name']} is a design of another home. Save this one as a new design.")
     db.execute(
         "insert into versions (project_id, design, budget, city, label) values (%s, %s, %s, %s, %s)",
         [project_id, Jsonb(r.design.model_dump()), r.budget, r.city, r.label],
@@ -87,7 +98,7 @@ def open_version(version_id: UUID, user: UserId):
         ).fetchone()
     if not version:
         raise project_not_found()
-    return version
+    return version | {"design": with_plan(version["design"])}
 
 
 @router.delete("/projects/{project_id}", status_code=204)

@@ -7,13 +7,13 @@ const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.me
 const supabase = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null
 export const canLogIn = supabase !== null
 
-/** The email of the user who is logged in, or null. */
-export const useLogin = create<{ email: string | null }>()(() => ({ email: null }))
+/** The email of the user who is logged in, null for nobody, undefined while that is not known yet. */
+export const useLogin = create<{ email: string | null | undefined }>()(() => ({ email: canLogIn ? undefined : null }))
 supabase?.auth.onAuthStateChange((_, session) => useLogin.setState({ email: session?.user.email ?? null }))
 
-/** Leaves the page for Google and comes back to it. The design is kept in the browser. */
+/** Leaves the page for Google and comes back to the same one. The design is kept in the browser. */
 export async function logIn() {
-  await supabase?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
+  await supabase?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname } })
 }
 export async function logOut() {
   await supabase?.auth.signOut({ scope: 'local' }) // other browsers stay logged in

@@ -16,7 +16,7 @@ A deployed resume project for **full-stack roles with AI**.
 
 - One developer, spending as close to ₹0 as possible.
 - Laptop: i5, 16 GB RAM, Intel Iris Xe. No local AI models or GPU work.
-- First home: a sample 2BHK with invented sizes, because the repo can be public. Sample homes come before plan upload.
+- First home: a sample 2BHK with invented sizes, because the repo can be public. The sample home came before plan upload.
 - Main users: a home buyer, and a recruiter who has about 2 minutes.
 
 ## 3. Scope
@@ -29,17 +29,18 @@ A deployed resume project for **full-stack roles with AI**.
 | Background jobs with live progress | Email or phone notifications |
 | Login, saved versions, share link | Mobile editing, native app |
 | Tests, evaluation, deployment | Microservices, Redis, vector database |
-| Floor-plan upload with user correction (built last) | Hand-drawn plans, homes with more than one floor |
+| Floor-plan upload with user correction (built before deployment) | Hand-drawn plans, homes with more than one floor |
 
 ## 4. User journey
 
-1. Pick a sample home. No login needed to look around.
-2. Log in, then enter a city, budget, style and needs in plain words.
+1. Play with the sample home in 3D: move, add and recolour furniture, walk inside. No login, no AI, nothing saved.
+2. Log in, upload a floor plan (the sample home until that is built), and describe the style and needs in plain words.
 3. Watch the design being made, step by step.
-4. Walk through it in 3D and see the cost by room and item.
+4. Walk through it in 3D.
 5. Drag, rotate, swap or recolour items, or ask in chat.
 6. Accept or reject the AI's changes.
 7. Save a version and share a view-only link.
+8. Pick a saved design and a price range, and get an estimate of its interior work.
 
 ## 5. Requirements
 
@@ -97,7 +98,16 @@ All are needed for the finished project.
 | AC-4 | Share a view-only link, and turn it off |
 | AC-5 | Limit AI designs per user per day |
 
-### Floor-plan upload (required, built last)
+### Price estimate
+
+| ID | Requirement |
+|---|---|
+| PE-1 | Choose one of the user's own saved designs |
+| PE-2 | Offer price ranges worked out for that design from market rates, and let the user pick one |
+| PE-3 | Cover interior work only: false ceiling, painting, kitchen, wardrobes, TV wall, electrical work, flooring. Not furniture that people buy themselves |
+| PE-4 | Show amount, rate and source of every line, and label the result as an estimate |
+
+### Floor-plan upload (the core feature, built before step 5)
 
 | ID | Requirement |
 |---|---|
@@ -198,7 +208,9 @@ Proposed; none has been tested.
 | 5 | 20-brief evaluation, tests, deployment, demo video | A stranger can use the live link |
 | 6 | Floor-plan upload | One new, clear plan works after correction |
 
-Steps 1 and 2 carry the most risk, so they come first. The project is complete after step 6, but can already be shown on a resume after step 5.
+Step 6 comes before step 5: turning a 2D plan into 3D is the core of the product.
+
+Steps 1 and 2 carry the most risk, so they come first. The project is complete after step 5.
 
 ## 12. Main risks
 
@@ -217,7 +229,7 @@ Steps 1 and 2 carry the most risk, so they come first. The project is complete a
 | What the budget covers | Decided: interiors and furniture |
 | Spending | Decided: as close to ₹0 as possible |
 | Designer listings | Out of this project (was planned for Release 2) |
-| Floor-plan upload | Decided: required, built last |
+| Floor-plan upload | Decided: the core feature, built before deployment |
 | AI provider | Decided: Gemini free tier first, swappable |
 | City for prices | Decided: any Indian city, using a base price and a city factor (section 7) |
 | Project name | Housescape, "Visualize your home" |

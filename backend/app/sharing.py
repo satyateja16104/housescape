@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Response
 
 from .database import connection
+from .flat import with_plan
 from .login import UserId
 from .projects import project_not_found
 
@@ -48,4 +49,4 @@ def open_link(code: str, response: Response):
         ).fetchone()
     if not shared:
         raise not_found
-    return shared
+    return shared | {"design": with_plan(shared["design"])}

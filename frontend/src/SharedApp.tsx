@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { CATALOGUE, LEVELS } from './data/catalogue'
-import { FURNISHED, roomById } from './data/flat'
+import { isFurnished } from './data/flat'
 import { get } from './lib/api'
 import { flatPrice, inr, itemPrice, paintPrice } from './lib/cost'
 import { Scene } from './scene/Scene'
-import { useRoomItems, useStore, type Design, type View } from './store'
-import { RoomButton } from './ui/Panel'
+import { currentRoom, useRoomItems, useStore, type Design, type View } from './store'
+import { PriceNote } from './ui/PriceNote'
+import { RoomButton } from './ui/RoomTools'
 import { ViewSwitch } from './ui/ViewSwitch'
 
 interface Shared { name: string; design: Design; city: string; saved_at: string }
@@ -17,7 +18,7 @@ const HINTS: Record<View, string> = {
 }
 
 function RoomContents() {
-  const room = useStore((s) => roomById(s.room)), city = useStore((s) => s.city), items = useRoomItems(room.id)
+  const room = useStore(currentRoom), city = useStore((s) => s.city), items = useRoomItems(room.id)
   return (
     <section>
       <h2>{room.name}</h2>
@@ -32,7 +33,7 @@ function RoomContents() {
 }
 
 /** What people see who open a view-only link. */
-export function SharedApp({ code }: { code: string }) {
+export default function SharedApp({ code }: { code: string }) {
   const [shared, setShared] = useState<Shared | null>(null), [error, setError] = useState('')
   const view = useStore((s) => s.view)
 
@@ -55,7 +56,7 @@ export function SharedApp({ code }: { code: string }) {
     <div className="app">
       <main>
         <Scene />
-        <header>
+        <header className="toolbar">
           <div className="title"><h1>Housescape</h1><p>View only</p></div>
           <ViewSwitch />
         </header>
@@ -64,16 +65,16 @@ export function SharedApp({ code }: { code: string }) {
       <aside>
         <section>
           <h2>{shared.name}</h2>
-          <p className="total">{inr(flatPrice(shared.design.items, shared.city))}</p>
+          <p className="total">{inr(flatPrice(shared.design, shared.city))}</p>
           <p className="note">
             Saved on {new Date(shared.saved_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.
-            Furniture prices are placeholders, not real quotes.
+            <PriceNote />
           </p>
           <p className="note">{own}</p>
         </section>
         <section>
           <h2>Rooms</h2>
-          <div className="rooms">{FURNISHED.map((r) => <RoomButton key={r.id} room={r} />)}</div>
+          <div className="rooms">{shared.design.rooms.filter(isFurnished).map((r) => <RoomButton key={r.id} room={r} showPrice />)}</div>
         </section>
         <RoomContents />
       </aside>

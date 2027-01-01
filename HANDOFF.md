@@ -1,6 +1,6 @@
 # Housescape: handoff
 
-Updated 1 January 2027, at the end of build step 4. Read this first, then `REQUIREMENTS.md` (scope and build order). `REQUIREMENTS-v1.md` is an older, larger scope: ignore it.
+Updated 1 January 2027, after step 4 and the new pages. Read this first, then `REQUIREMENTS.md` (scope and build order). `REQUIREMENTS-v1.md` is an older, larger scope: ignore it.
 
 ## The project in short
 
@@ -13,7 +13,9 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - Spending as close to ₹0 as possible: free hosting, prepaid AI credit with a hard stop.
 - Any Indian city: one base price list and a city factor.
 - No designer listings, sponsorship or photo-quality rendering.
-- **Floor-plan upload is required**, built last (step 6). Users pick a sample home until then.
+- **Floor-plan upload is the core feature**, built before deployment. The sample flat stays for trying the app without a plan.
+- **Visitors get a demo:** the sample home in 3D with the tools that need no AI, and links to generate their own. AI, saving, sharing and estimates need a login. After it there is a navbar with Home, Saved and Estimate.
+- **The 3D design comes first, prices later.** The price estimate has its own page and covers interior work only (false ceiling, painting, kitchen, wardrobes and so on), not furniture that people buy themselves.
 - **AI provider: start with the Gemini free tier, and keep it swappable** (`backend/app/ai_provider.py`).
 - The app will be hosted publicly, so a local Ollama model is for development only.
 - Realistic look with warm colours matters to the user.
@@ -26,44 +28,57 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
 | 3. Whole flat and chat editing | Done: 5 of 5 flat briefs and 5 of 5 chat requests pass |
 | 4. Login, versions, sharing, background jobs | Done; checked with a real login and the real database |
-| 5. Evaluation, deployment, demo video | **Next** |
-| 6. Floor-plan upload | Not started |
+| Navbar, home, Saved and Estimate pages, login for everything | Done; see below |
+| 6. Floor-plan upload | Done: 6 of 6 parts, see below |
+| 5. Evaluation, deployment, demo video | After the upload |
 
 ### What works
 - An invented 2BHK: living room, dining area, kitchen and two bedrooms, furnished. Two bathrooms are shown but not furnished.
 - Three views: the whole flat with low walls, one room, and walking through every room (WASD or arrows, drag to look, blocked by furniture).
-- 19 item types at 3 price levels, each level with its own look.
+- 20 item types at 3 price levels, each level with its own look.
 - Drag, turn, recolour, change level, add, remove, undo, redo, start over. Shortcuts: R, Shift+R, Delete, Esc, Ctrl+Z, Ctrl+Y.
-- Live total, budget bar, city factor, wall paint cost, wall and floor finishes.
+- Furniture total, budget bar, city factor and wall paint cost, in a closed part at the end of the panel. Wall and floor finishes.
 - Chat edits: ask for a change, see each change with its cost, then accept or reject.
 - Warnings for items that overlap, block the door or block the way through.
-- The design is saved in the browser (localStorage). With a login it can also be saved as a project with versions.
+- The design on screen is kept in the browser (localStorage) and can be saved as a project with versions.
+- Interior work estimate for a saved design, at three price ranges.
 
 ### Checked
-- 36 frontend tests and 189 backend tests pass; the production build passes.
+- 71 frontend tests and 287 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again; live steps, a refresh in the middle of a brief and of a chat edit, and a server that is killed in the middle of a brief; a view-only link, opened, tried to change, and turned off. No console errors.
 
 ### Not checked, or open
 1. **Speed** on the Iris Xe, everything Premium, measured per frame on 28 December 2026: 17 ms for one room, 23 ms for the whole flat, 23 to 27 ms walking (the target of 30 fps allows 33 ms). Shadows are only worked out when the design changes; keep that.
-2. The red warning outline, phone layout and keyboard shortcuts have not been looked at in the browser.
-3. **Furniture prices are placeholders.** Only the paint rate has a source (Livspace, from ₹18 per sq ft). Real prices need a source and date.
+2. The red warning outline and keyboard shortcuts have not been looked at in the browser. On a phone the buttons cover part of the 3D view.
+3. **Furniture prices get old.** They were read on 2 January 2027; read them again every few months, see "Furniture prices" below.
 4. Lint shows 6 warnings about changing the camera and renderer directly. That is normal for React Three Fiber.
-5. The app is one 1.9 MB bundle (596 KB gzipped). Fine for now.
+5. Pages without 3D load about 140 KB (gzipped) of code; the 3D view adds about 460 KB. Visitors load both, because the demo is their first page.
 
 ## Code map (`frontend/src`)
 
 | File | Purpose |
 |---|---|
-| `data/flat.ts`, `data/catalogue.ts` | The JSON in `housescape/shared`, which the backend reads too, with types and values worked out from it |
-| `data/starterDesign.ts` | The flat a new visitor sees, from `shared/starter-design.json`, which the backend's tests use too |
+| `data/flat.ts` | Floor plans: types, and what follows from a list of rooms. Also the sample flat |
+| `data/catalogue.ts`, `ui/PriceNote.tsx` | Items, prices and colours, from the JSON in `housescape/shared` that the backend reads too, and the text about where the prices come from |
+| `data/starterDesign.ts` | The flat that a new design starts from, from `shared/starter-design.json`, which the backend's tests use too |
 | `lib/cost.ts` | City factor, and totals per room and for the flat |
 | `lib/changes.ts` | What differs between two designs, in words and rupees |
 | `lib/api.ts` | Requests to the backend, with the login token |
 | `lib/jobs.ts`, `ui/JobError.tsx` | Start an AI request, follow its steps, go on after a refresh, try it again |
 | `lib/draft.ts` | Typed text that survives leaving the page to log in |
+| `App.tsx`, `lib/route.ts`, `ui/NavBar.tsx`, `ui/PageLink.tsx` | The pages, their addresses, the login that they need, and the bar on top |
+| `pages/` | One file per page: demo (for visitors), home, design (the 3D editor), saved, estimate, sign-in |
+| `ui/Workspace.tsx`, `ui/RoomTools.tsx` | The 3D view with its buttons, and the tools for changing rooms by hand. The demo and the editor share them |
+| `ui/GenerateHome.tsx`, `ui/UploadPlan.tsx`, `lib/planPicture.ts` | The block on the home page that starts an AI design for a home, and the upload in it, which makes the picture smaller first |
+| `lib/estimate.ts`, `data/interiorRates.json` | Interior work: how much a design needs, and market rates with their sources |
+| `lib/action.ts` | Busy, message and error of one request |
 | `SharedApp.tsx`, `lib/share.ts`, `ui/ShareLink.tsx` | The view-only page, its address, and the buttons that make and end a link |
-| `ui/Projects.tsx` | Save, open and delete projects and versions |
-| `lib/login.ts`, `ui/Login.tsx` | Google login through Supabase, and its buttons |
+| `lib/projects.ts`, `ui/SaveDesign.tsx`, `ui/DesignCard.tsx`, `ui/SavedDetails.tsx` | Save, list, open and delete projects and versions |
+| `lib/homes.ts`, `ui/HomeDesigns.tsx` | Saved homes, each with its designs, on the Saved page |
+| `pages/PlanPage.tsx`, `ui/PlanEditor.tsx`, `ui/PlanTools.tsx`, `ui/ConfirmPlan.tsx` | Correcting a plan: the page, the drawing with its handles, the panel, and the check with the confirm button |
+| `lib/planEdits.ts`, `lib/planDraft.ts` | The corrections as plain functions, and the plan being corrected with its undo |
+| `ui/PlanDrawing.tsx` | A design from above in 2D, for the cards |
+| `lib/login.ts` | Google login through Supabase |
 | `lib/walking.ts` | Where you can stand in the walk view |
 | `lib/layout.ts` | Overlap, fit and 700 mm walkway checks, snapping, finding a free spot |
 | `store.ts` | Design state, undo history, drag (Zustand) |
@@ -72,8 +87,8 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `scene/FurnitureItem.tsx` | Selecting and dragging an item |
 | `scene/OverviewCamera.tsx`, `scene/WalkCamera.tsx` | The two ways to look |
 | `scene/*Models.tsx`, `scene/ModelParts.tsx` | Furniture drawn in code, by room, and the shapes they share |
-| `ui/Panel.tsx`, `ui/Brief.tsx`, `ui/Chat.tsx`, `App.tsx`, `index.css` | Panel, brief form, chat edits, header, styles |
-| `housescape.test.ts` | Logic tests |
+| `ui/Brief.tsx`, `ui/Chat.tsx`, `ui/FurnitureBudget.tsx`, `index.css` | Brief form, chat edits, budget, styles |
+| `housescape.test.ts`, `browserStorage.test.ts` | Logic tests, and what the browser keeps and for whom |
 
 ## Code map (`backend`)
 
@@ -84,23 +99,29 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `app/edit_agent.py` | Chat edits: prompt, answer format, applying and checking the changes (3 tries) |
 | `app/placement_solver.py` | OR-Tools placement, with style rules such as sofa facing TV. Can place new items around standing ones |
 | `app/design_checks.py` | The rules in REQUIREMENTS.md, section 6 |
-| `app/flat.py` | Rooms, doors, and the floor to keep clear in front of them |
+| `app/flat.py` | A home and its rooms, doors, and the floor to keep clear in front of them |
+| `app/plan_checks.py` | Which floor plans can be used |
+| `app/plan_reader.py` | Prompt and answer format for reading a picture of a floor plan. `AI_PLAN_MODEL` chooses the model |
+| `app/plan_picture.py` | Whether an uploaded file can be read as a plan |
+| `app/plan_builder.py` | From that answer to a plan: scale, straight walls, doors and windows |
 | `app/catalogue.py` | Items and prices |
 | `app/shared_files.py` | Path of the shared JSON |
 | `app/jobs.py` | Add, follow and retry AI requests, and the daily limit |
 | `app/worker.py` | Does the waiting jobs, in threads of the service |
 | `app/sharing.py` | Turn a view-only link on and off, and open it without a login |
+| `app/homes.py` | Homes: list, save, delete, and which one a design belongs to |
 | `app/projects.py` | Projects and versions: list, save, open, delete |
 | `app/database.py` | The connections to the database |
 | `app/design_format.py` | A design as the frontend sends it, checked before it is used or saved |
 | `app/login.py` | Checks the login token with Supabase's public keys |
 | `migrate.py`, `migrations/` | The tables, as numbered SQL files, and the script that runs them |
 | `app/main.py` | Puts the endpoints together and starts the worker |
-| `run_test_briefs.py`, `test_briefs.json` | The 5 flat briefs, run against the real AI |
+| `run_test_briefs.py`, `test_briefs.json` | The 6 flat briefs, run against the real AI |
 | `run_test_edits.py` | The 5 chat requests, run against the real AI on the starter flat |
+| `run_test_plans.py`, `test_plans/` | Reads 5 invented plans with the real AI and scores them; `--saved` uses the answers of the last run |
 | `tests/` | Tests with a scripted AI; no key needed |
 
-Rules and solver take a room as their first argument; the budget is checked for the whole flat. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
+Rules and solver take a room as their first argument; prices and agents take the home. The budget is checked for the whole flat. The layout rules exist in TypeScript and Python. `shared/layout-cases.json` runs against both: add a case there when a rule changes.
 
 **Conventions:** metres; x runs right and z runs down the plan; an item's back faces -z at rotation 0; the design is plain data, and both the 3D view and the cost are calculated from it. Furniture models and textures are drawn in code, so there are no asset licences to track.
 
@@ -126,6 +147,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe run_test_briefs.py
 .\.venv\Scripts\python.exe run_test_edits.py
+.\.venv\Scripts\python.exe run_test_plans.py
 ```
 
 For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 5173) and `housescape-api` (port 8000).
@@ -139,7 +161,122 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 - Keep `CLAUDE.md` and the flat's own files (`index.html`, `layout.html`, `Satya_Flat.skp`) out of the repo. They sit one folder up.
 - **Never put the user's real home measurements in the repo.** Use invented sizes for every room.
 
-## Next: step 5, evaluation, deployment and demo video
+## Pages, login and price estimate (built 1 January 2027)
+
+- Pages: `/` the demo for visitors and the home page for users, `/design` the 3D editor, `/saved`, `/estimate`. The host has to answer every address with `index.html`. View-only links (`/#view=`) still need no login.
+- The demo starts from the sample home and stores nothing (`showDemo` in `store.ts`), so a user's own design in the same browser stays safe. Changes made in the demo are lost on a refresh or a login.
+- The home page starts the AI design itself (`startJob`); the editor picks the running job up.
+- Without a login, every other page shows one sign-in page. Google sends the user back to the page they wanted, so the redirect URLs in Supabase must end in `/**`, for the live address too.
+- `GET /api/projects` also returns the latest design of each project, for the drawings on the cards and the estimate.
+- **The estimate uses no AI.** Quantities come from the rooms and the fitted furniture of the saved design; rates are [low, high] per unit at three levels in `interiorRates.json`, each with a link. An AI would invent prices that nobody can check.
+- The rates are guide prices from Studio Matrx, AapkaPainter and HouseYog, read on 1 January 2027. Sources differ: gypsum ceiling is 78 at Design Cafe, 75 to 85 plus GST at NoBroker and 110 to 190 at Studio Matrx. Read them again every few months and change `checked`.
+- HouseYog gives kitchen rates by "kitchen size" without saying what is measured; the floor area is our reading.
+- The sample flat in Hyderabad comes to about Rs 3.0 to 4.9 lakh (Basic), 5.1 to 7.4 (Comfort) and 7.7 to 12.4 (Premium), without new flooring.
+- The picture on the home page, `assets/home-3d.webp`, is the starter flat drawn by the app itself.
+
+## Review of everything since step 4, 2 January 2027
+
+All changes that were not committed yet were reviewed, and 12 problems were fixed, each with a test where the logic allows one. What to remember from it:
+- `room` in `store.ts` is empty until someone picks a room: always use `currentRoom`. Chat edits failed because of this.
+- Two homes may have the same room sizes, so `samePlan` compares names and openings too.
+- The picture that is being read waits in `setNext` (`planDraft.ts`) until its plan is there. The plan from before is not touched until then.
+- A small wardrobe counts for a wardrobe that was asked for (`check_room`), not the other way round.
+- **The AI says which rooms should get better and to what level; code does the rest** (`_upgrades` in `edit_agent.py`). It used to stop its list at the budget in 1 of 6 runs and still say that everything was upgraded. Now all other items of those rooms are tried after its own list, so what does not fit is counted and said. Checked with the real AI: 7 of 7 runs over the budget, 2 with enough money, 2 for one room, 1 for named items.
+
+## Furniture prices (read on 2 January 2027)
+
+- `shared/furniture-prices.json` has every price as a list of parts, each with a name, a price and the page it was read from. Both sides add the parts up, so there is no price without a source. The editor shows them under the picked item.
+- 15 items are IKEA India products and the plant is from Ugaoo: about as large as our item, at the regular price, not the offer, with tax. Beds include slats and a mattress, desks a chair, curtains no rod. One shop keeps the three levels comparable, but it means that Premium is the top of IKEA, not a designer brand.
+- Wardrobes and kitchen cabinets are the middle of a published rate times the size of the front, without GST: Studio Matrx (the same rates as on the estimate page) and HeyBuddy (a second firm, Greenbox, comes to about the same).
+- **The TV unit is a shop product now**, so the city factor does not apply to it any more.
+- A typical flat costs about Rs 3.6 lakh at Basic, 5.3 at Comfort and 8.2 at Premium. The placeholders were too high for kitchen counters, TV units and curtains, and too low for wardrobes.
+- **To read them again:** the shop's category and product pages have the prices as JSON-LD (`application/ld+json`); take the higher price when there are two, and change `checked`. The backend tests use their own round prices (`tests/fixed_prices.py`), so they do not break; `test_catalogue.py` checks that the file is complete.
+- The names of saved versions contain the total from the day they were saved. The app itself works out old designs with the new prices.
+
+## Step 6, floor-plan upload (done)
+
+One pull request per part:
+
+| # | Build | Done when | State |
+|---|---|---|---|
+| 1 | The app works with any plan | A second invented flat works in 3D, walking, AI design, chat and estimate | Built |
+| 2 | Homes saved to the account, each with its own designs | A design reopens and shares with the right plan | Built |
+| 3 | AI reading, then code that straightens walls, sets the scale and attaches doors to walls | 5 invented plans are scored by a repeatable test | Built |
+| 4 | Correction screen | Confirm stays off until the plan passes `plan_checks.py` | Built |
+| 5 | Upload block on the home page | Upload to furnished 3D works in one go | Built |
+| 6 | Rerun everything, update these notes | One new, clear plan works after correction | Done |
+
+Notes from part 1, 1 January 2027:
+- **A design carries its own plan** (`rooms`, in the format of `shared/flat.json`), so undo, versions, links and AI requests always have the right one. No table changed: what was saved without a plan belongs to the sample flat (`with_plan` in `flat.py`, and `migrate` in `store.ts` for the browser).
+- `backend/app/plan_checks.py` says which plans can be used, in words for the user. The backend refuses others. The rest of the app relies on these rules: rooms are rectangles 12 cm apart, each door is listed in both rooms, one main door, and the first opening of a room is its way in.
+- New kinds of rooms: `livingDining` (takes the items of both), `passage`, `balcony` and `other`. `furnishedKinds` in `shared/flat.json` says which get furniture. A room's id is its kind and a number, because the AI's answer has a field per room.
+- The solver first keeps an L-shaped way free and, if items are left out, tries again with a Z-shaped one. Kitchens with a second door, to a utility room, needed it.
+- `shared/second-flat.json` is for the tests only. Users cannot reach another flat before part 5.
+- Checked: 207 backend and 48 frontend tests, 6 of 6 briefs (one for the second flat) and 5 of 5 chat requests, each on the first try.
+
+Notes from part 2, 1 January 2027:
+- Both databases have `003_homes.sql`. A backend that was started before this part has to be restarted: without `/api/homes` the Saved page shows an error.
+- **The backend finds the home of a design by its plan** (`home_of` in `homes.py`), so the editor, the AI requests and the worker send no home id. So a user cannot save the same plan twice, and a plan that is neither saved nor the sample flat is refused.
+- `projects.home_id` is empty for the sample flat. A version with the plan of another home is refused; undo could cause that. Deleting a home deletes its designs.
+- The plan of a saved home cannot be changed: its designs would not match it any more. Part 4 says so next to its button.
+- A user can keep 10 homes; they cannot be renamed.
+- Checked in the browser with made-up answers of the backend: the list, a new design for a home, deleting a home.
+
+Notes from part 3, 1 January 2027:
+- The AI only says what it sees: a box for each room and opening, the printed size as text, and which rooms a door joins. `build_plan` measures. It returns the rooms, notes on what it left out, the problems from `plan_checks.py`, and whether the scale comes from printed sizes. Without any, it guesses the scale from the doors, and the correction screen asks for one known size.
+- Nothing calls it from the app yet: the upload is part 5.
+- **5 of 5 invented plans passed in one run**, with at most 2 cm error and every door and window right, in 34 to 71 s. They are clean drawings, so real plans are harder. The answers are saved and are part of the normal tests.
+- The 4 real plans, one run each, compared by eye (answers in `test-plans/`, not in git). Sizes follow the printed ones, except where these do not fit the drawing:
+
+| Plan | Left to correct |
+|---|---|
+| Amrapali | Can be used. A window of a toilet on the wrong wall; a balcony door joins the kitchen, not the living room |
+| Eldeco | Can be used. The slanted kitchen became a rectangle; no doors from the living room to the balcony |
+| Y-Junction | The verandah outside the main door has to be removed; the kitchen's printed width includes the balcony in it |
+| Richburg | The door of bedroom 3 is missing, because the L-shaped room became a rectangle; two invented windows |
+
+- Pillow is new in `requirements.txt` (7 MB). Only the test plans need it so far; part 5 can check uploads with it.
+
+Notes from part 4, 1 January 2027:
+- `/plan` shows the picture beside the plan as it was read. The user can move walls (dragged or typed), change, add and remove rooms, doors, gaps and windows, move the main door, and set the scale from one known size. Everything can be undone, and the draft survives a refresh, as does its picture.
+- **The rules stay in Python.** After every change `POST /api/homes/check` adds the heights, puts the openings in order and says what is wrong. It stores nothing. "Use this plan" is on only if the answer is about the plan as it is now, nothing is wrong, and the scale is known. It saves the home and opens it in 3D, empty.
+- A moved wall takes all rooms along it with it; openings stay where they are in the flat. Walls stay 12 cm.
+- The smallest and largest sizes of rooms and openings are in `shared/flat.json`, for both sides.
+- Checked in the browser with the Y-Junction plan as the AI had read it: removing the verandah was enough to use it, and it opened in 3D. Also looked at in phone size, but not tried with touch.
+
+Notes from part 5, 1 January 2027:
+- Both databases have `004_read_plans.sql`.
+- Reading a plan is a job of the kind `plan`, so it shows progress and goes on without the page. `POST /api/plan` takes the picture as base64; the result is that of `build_plan`, and the home page opens `/plan` with it.
+- **The picture is deleted from the database as soon as the job is over**, also when it failed, so it cannot be tried again there: the page sends it again. In the browser it stays until the plan is confirmed or the user logs out. The privacy page (step 5) has to say this, and that Google may use the pictures.
+- Plans have their own daily limit, `AI_PLANS_PER_USER` (3) and `AI_PLANS_TOTAL` (18), because `gemini-helium` allows 20 a day for the whole app. Failed readings count too: they have usually cost a request.
+- The correction screen also asks what the home should feel like. With a text, confirming saves the home and starts the AI design for it at once. The home page lets the user choose between their homes and the sample flat.
+- A dragged wall snaps to the next room within 20 cm.
+- Checked with the real AI and the test database: the Richburg picture was read in 105 s, needed one dragged wall and one door, and was furnished 10 s later.
+
+Notes from part 6, the rerun, 1 January 2027, with the real AI and the test database:
+- **A new plan worked:** Nambiar Millenia, a 2BHK that the app had not seen (`test-plans/nambiar/`). Read in 42 s with all 7 rooms, sizes within 8 cm of the printed ones, and usable at once. Corrected by hand: 4 gaps into doors, 2 doors moved, 1 window added. Furnished 8 s later; the Saved page and the estimate work with it.
+- Because of it: a gap into a bedroom or bathroom is built as a door, except to a balcony, and the correction screen can turn a gap into a door and back.
+- **The 1.8 m wardrobe does not fit an ordinary 10' x 10' bedroom** with two doors and a window, and neither would one of 1.5 m. So there is a small one of 1.2 m now (2 January 2027). An item in `shared/catalogue.json` can name a `smaller` one: where it has no room, `_place_or_shrink` in `design_agent.py` takes that instead, also when it was a must-have. The AI is told to choose the large one. In chat edits the AI chooses for itself.
+- The same flat and brief again: every rule is met, with the small wardrobe in the master bedroom and the large one in the children's room. 
+- 6 of 6 briefs and 5 of 5 chat requests passed, each on the first try. `npm audit` found nothing.
+- Invented plans: the three hardest were read again by the AI and passed, with at most 6 cm error and every opening right, in 41 to 109 s. The other two were not, to stay within the 20 readings a day; their answers from part 3 still pass.
+
+Reading plans with AI, tried on 1 January 2027, one run per plan, compared with the sizes printed on them:
+
+| Plan | `gemini-helium`, typical error | `gemini-3.5-flash-lite` | What went wrong with the first |
+|---|---|---|---|
+| Invented 2BHK | 1 cm | up to 26 cm | Nothing |
+| Amrapali, 2BHK | 1 cm | 14 cm | Passage and a window missed; the picture itself is stretched 1.5 times |
+| Y-Junction, 2BHK | 3 cm | 18 cm | Passage missed, main door on the wrong wall |
+| Eldeco, 2BHK and study | 6 cm | 20 cm | Passage missed, slanted kitchen read as a rectangle |
+| Richburg, 3BHK | 6 cm | not tried | Windows invented, a bedroom door missed |
+
+- Use `gemini-helium` for reading: 20 free requests a day for the whole app. It took 24 to 45 s, so pictures have their own `PICTURE_TIMEOUT` in `ai_provider.py`.
+- Work out the width and the depth scale separately, from the printed sizes.
+- Passages without a name were always missed in this trial. The prompt of part 3 finds them.
+- The plans are in `test-plans/`, which git ignores. They belong to the builders: never commit or publish them.
+
+## Step 5, after the upload: evaluation, deployment and demo video
 
 Finished when a stranger can use the live link. From `REQUIREMENTS.md`: 20 test briefs, tests in GitHub Actions, hosting on Cloudflare Pages and Render, a README with the results, a demo video. Collected during step 4:
 
@@ -148,7 +285,7 @@ Finished when a stranger can use the live link. From `REQUIREMENTS.md`: 20 test 
 - **Databases:** give the laptop its own database once the app is live, or both take jobs from one queue.
 - **Free hosts:** a daily request so that Supabase does not pause; text for the minute that Render needs to wake up; the solver's 3 s limit as a setting, tried on 0.1 CPU.
 - **Limits:** nothing limits how often a view-only link is opened.
-- **Still missing:** a README for the repository (`frontend/README.md` is the template's), real prices, a look at the phone layout.
+- **Still missing:** a README for the repository (`frontend/README.md` is the template's).
 
 ## Step 4, login, versions, sharing and background jobs (built)
 
@@ -174,14 +311,14 @@ One pull request per part:
 - **Supabase is in Mumbai, Render will be in Singapore**, its nearest region. A query took 21 ms from this laptop; expect more from Render, so keep the number of queries per request low.
 - **Automatic tests use a second free Supabase project**, because this laptop has no Docker or PostgreSQL. They empty its tables, so they refuse to run when both addresses are the same.
 - **The backend checks the login token itself**, with the public keys that Supabase publishes. It needs no Supabase secret key, only the database address.
-- **Looking around, editing by hand and the starter flat need no login and no backend.** Login is needed for AI and for saving. The unsaved design stays in localStorage as today.
+- Looking around and editing by hand needed no login in step 4. Since 1 January 2027 only the demo and view-only links work without one. The unsaved design stays in localStorage.
 - **One `jobs` table for briefs and chat edits.** It also counts the daily limit, so there is no separate usage table. Limits: 10 AI requests per user per day and 100 for the whole app, both in `.env`. A job that failed because the AI was down does not count.
 - **The worker is a thread in the FastAPI service**, because the free host runs one service. Jobs that were running when the service stopped go back in the queue when it starts.
 - **Progress is sent as Server-Sent Events, read with `fetch`**, because the browser's `EventSource` cannot send the login token. The current step is also in the database, so a refresh can pick it up.
 - "Understanding" and "choosing" are one step on screen, since one AI request does both.
 - A finished brief is saved as a version by itself. Changes by hand and accepted chat edits are saved with a button.
 - A shared link shows the project's latest saved version. The address holds a long random code, and turning the link off deletes the code.
-- The catalogue, city factors and sample home stay in `shared/*.json`; they are the same for everyone. The `homes` table waits for plan upload (step 6).
+- The catalogue, city factors and sample home stay in `shared/*.json`; they are the same for everyone. The `homes` table came with plan upload (step 6).
 - Chat edits do not use the local backup AI, which failed that test. Briefs may.
 
 ### Tables
@@ -221,7 +358,7 @@ Notes from part 3, 30 December 2026:
 - A finished brief is saved by the worker, in the open project or a new one named after the brief. If the project is full, the design is still shown and the page says that it is not saved.
 - The day starts at midnight in India. Failed jobs do not count, and deleting a project does not give requests back.
 - After a restart, running jobs go back in the queue, and fail after 3 tries. **Every backend with the same `DATABASE_URL` takes jobs from the same queue**: once the app is live, give the laptop another database.
-- Two workers run side by side. The limits are `AI_LIMIT_PER_USER` and `AI_LIMIT_TOTAL` in `backend/.env`.
+- Two workers run side by side. Only the first one reads floor plans, which can take minutes, so the other stays free for briefs and chat. The limits are `AI_LIMIT_PER_USER` and `AI_LIMIT_TOTAL` in `backend/.env`.
 - Briefs and chat requests stay in the `jobs` table until the user is deleted. The privacy page (step 5) has to say so.
 - `run_test_briefs.py` and `run_test_edits.py` call the agents directly, so they need no login and do not count. They still show whether the AI does its job.
 
@@ -229,7 +366,7 @@ Notes from part 2, 30 December 2026:
 - A project always has at least one version. A user can keep 20 projects with 50 versions each; the numbers are in `backend/app/projects.py`.
 - Opening a version is one undo step for the furniture. Undo does not bring back the budget and city from before.
 - Projects cannot be renamed, and single versions cannot be deleted.
-- Logging out forgets which project was open. The design stays on screen.
+- Logging out forgets which project was open. Work on the sample flat stays; a design of the user's own home is removed from the browser, with a question first if it may not be saved (2 January 2027).
 
 ### Limits of the free plans, checked on 28 December 2026
 

@@ -9,6 +9,7 @@ import pytest
 from app import design_agent, edit_agent, jobs, projects, worker
 from app.ai_provider import AIError
 from app.database import connection
+from second_flat import EMPTY_SECOND, SECOND
 from starter_design import STARTER
 
 BRIEF = {"brief": "A warm home for two people who love books and need a lot of room for them", "budget": 800000, "city": "Pune"}
@@ -19,7 +20,7 @@ EDIT = {**STARTER, "request": "a cheaper sofa", "room": "living", "budget": 8000
 def scripted_ai(monkeypatch):
     """A scripted AI, and no waiting."""
     monkeypatch.setattr(design_agent, "design", lambda *_, **__: {"ok": True, "design": STARTER})
-    monkeypatch.setattr(edit_agent, "edit", lambda request, items, *_, **__: {"ok": True, "reply": request, "items": len(items)})
+    monkeypatch.setattr(edit_agent, "edit", lambda home, request, items, *_, **__: {"ok": True, "reply": request, "items": len(items)})
     monkeypatch.setattr(worker, "FINISH_PAUSE", 0)
 
 
@@ -50,6 +51,15 @@ def test_a_brief_is_saved_as_a_new_project(users, ask):
     assert done["result"]["project"] == {"id": project["id"], "name": "A warm home for two people who love books and…"}
     assert project["versions"][0]["label"].endswith("₹7,38,000")
     assert ask(other, "GET", f"/jobs/{job}/events").status_code == 404
+
+
+def test_a_brief_for_a_home_is_saved_under_it(users, ask, monkeypatch):
+    me, _ = users
+    home = ask(me, "POST", "/homes", {"name": "Our flat", "rooms": SECOND.plan}).json()["id"]
+    monkeypatch.setattr(design_agent, "design", lambda home, *_, **__: {"ok": True, "design": {**EMPTY_SECOND, "rooms": home.plan}})
+    add(ask, me, body={**BRIEF, "rooms": SECOND.plan})
+    assert worker.run_next()
+    assert [p["home_id"] for p in ask(me, "GET", "/projects").json()] == [home]
 
 
 def test_a_brief_in_an_open_project_adds_a_version(users, ask, monkeypatch):
@@ -98,6 +108,16 @@ def test_progress_is_sent_as_it_happens(users, ask, monkeypatch):
     assert events[-1]["status"] == "done" and events[-1]["result"]["design"] == STARTER
     # opening it again later gives the result at once
     assert ask(me, "GET", f"/jobs/{job}/events").text.count("data: ") == 1
+
+
+def test_a_brief_is_for_the_flat_that_was_sent(users, ask, monkeypatch):
+    me, _ = users
+    homes = []
+    monkeypatch.setattr(design_agent, "design", lambda home, *_, **__: homes.append(home.plan) or {"ok": True, "design": STARTER})
+    for body in (BRIEF, {**BRIEF, "rooms": SECOND.plan}):
+        add(ask, me, body=body)
+        worker.run_next()
+    assert homes == [STARTER["rooms"], SECOND.plan]
 
 
 def test_a_chat_edit_is_not_saved(users, ask):
@@ -205,7 +225,7 @@ def test_waits_for_the_database_to_save_an_answer(users, ask, monkeypatch):
 
 
 @pytest.mark.parametrize("path, body", [
-    ("/design", {**BRIEF, "brief": ""}), ("/edit", {**EDIT, "room": "garage"}), ("/edit", {**EDIT, "request": ""}),
+    ("/design", {**BRIEF, "brief": ""}), ("/edit", {**EDIT, "room": "garage"}), ("/edit", {**EDIT, "room": "bathroom1"}), ("/design", {**BRIEF, "rooms": []}), ("/edit", {**EDIT, "request": ""}),
     ("/edit", {**EDIT, "items": [{**STARTER["items"][0], "type": "piano"}]}),
 ])
 def test_refuses_wrong_requests(ask, path, body):

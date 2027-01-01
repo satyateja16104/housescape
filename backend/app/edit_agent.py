@@ -12,16 +12,15 @@ from . import ai_provider
 from .catalogue import FLOORS, ITEMS, LEVELS, WALL_COLORS, flat_price, inr, item_price
 from .design_agent import TRIES, catalogue_and_rooms, no_report
 from .design_checks import check_room
-from .flat import FURNISHED, ROOMS
+from .flat import Home
 from .placement_solver import place
 
-RoomId = Literal[tuple(r.id for r in FURNISHED)]
 ItemType = Literal[tuple(ITEMS)]
 Level = Literal[tuple(LEVELS)]
 
 
 class NewItem(BaseModel):
-    room: RoomId
+    room: str
     type: ItemType
     level: Level
     color: str = Field(description="One of this type's colours, copied exactly")
@@ -32,12 +31,11 @@ class RoomFinish(BaseModel):
     floor: Literal[tuple(FLOORS)]
 
 
-class Finish(RoomFinish):
-    room: RoomId
-
-
-def _answer_format(names: list[str]) -> type[BaseModel]:
-    """The AI can only point at items that are in the design."""
+def _answer_format(home: Home, names: list[str]) -> type[BaseModel]:
+    """The AI can only point at items that are in the design, and at rooms that get furniture."""
+    room = Literal[tuple(r.id for r in home.furnished)]
+    new_item = create_model("NewItem", __base__=NewItem, room=(room, ...))
+    finish = create_model("Finish", __base__=RoomFinish, room=(room, ...))
     item = Literal[tuple(names) or ("none",)]
     change = create_model(
         "ChangedItem",
@@ -52,12 +50,14 @@ def _answer_format(names: list[str]) -> type[BaseModel]:
         keep=(list[item], Field(description="Items the user said must stay as they are")),
         goal=(Literal["named items only", "save money", "upgrade many"], Field(description="upgrade many: only if they want a whole room, the whole flat or everything better, not when they name the items")),
         save=(int, Field(description="How many rupees cheaper the user wants the flat to be. 0 unless the goal is to save money. If they named no amount, about a tenth of what it costs now")),
+        upgrade_rooms=(list[room], Field(description="If the goal is to upgrade many: the rooms in which the user wants everything better. All rooms if they mean the whole flat. Otherwise empty")),
+        upgrade_to=(Level, Field(description="The level they want there. premium, unless they ask for less")),
         cannot=(list[str], Field(description="Parts of the request that cannot be done, each as a short sentence to the user. Empty if all can be done")),
         remove=(list[item], Field(description="Items the user asked to remove")),
         change=(list[change], Field(description="Items that change, each with its full new state")),
-        add=(list[NewItem], ...),
+        add=(list[new_item], ...),
         steps=(list[step], Field(description="Possible steps to save money or to upgrade many items, best first. Empty when the goal is named items only")),
-        finishes=(list[Finish], Field(description="Rooms whose wall colour or floor changes, each with its full new state")),
+        finishes=(list[finish], Field(description="Rooms whose wall colour or floor changes, each with its full new state")),
         reply=(str, Field(description="One or two plain sentences to the user on what would change, such as: This swaps the desk. They still have to accept it")),
     )
 
@@ -87,16 +87,16 @@ def _names(items: list[dict]) -> dict[str, dict]:
     return out
 
 
-def _prompt(request: str, named: dict[str, dict], finishes: dict, room: str, budget: int, city: str) -> str:
+def _prompt(home: Home, request: str, named: dict[str, dict], finishes: dict, room: str, budget: int, city: str) -> str:
     items = [
         {"item": name, "level": i["level"], "color": i["color"], "price": item_price(i["type"], i["level"], city)}
         for name, i in named.items()
     ]
     return (
-        f"{catalogue_and_rooms(city)}"
+        f"{catalogue_and_rooms(home, city)}"
         f"The flat now:\n{json.dumps(items)}\n\nWalls and floors now:\n{json.dumps(finishes)}\n\n"
-        f"It costs {inr(flat_price(list(named.values()), city))} with paint. The budget is {inr(budget)}.\n"
-        f"The user is looking at the {ROOMS[room].name.lower()}. Use that only if the request does not say which room.\n\n"
+        f"It costs {inr(flat_price(home, list(named.values()), city))} with paint. The budget is {inr(budget)}.\n"
+        f"The user is looking at the {home.rooms[room].name.lower()}. Use that only if the request does not say which room.\n\n"
         f"Request:\n<request>\n{request}\n</request>"
     )
 
@@ -106,7 +106,7 @@ def _color(type_: str, wanted: str, now: str = "") -> str:
     return next((c for c in (wanted, now) if c in colors), colors[0])
 
 
-def _apply(answer, named: dict[str, dict]) -> tuple[list[dict], list[str]]:
+def _apply(home: Home, answer, named: dict[str, dict]) -> tuple[list[dict], list[str]]:
     """The items after the changes, and what could not be placed."""
     gone = {named[n]["id"] for n in answer.remove if n in named}
     items = {i["id"]: i for i in named.values() if i["id"] not in gone}
@@ -125,11 +125,11 @@ def _apply(answer, named: dict[str, dict]) -> tuple[list[dict], list[str]]:
             "id": f"{a.room}-{a.type}-{uuid4().hex[:8]}", "room": a.room, "type": a.type, "level": a.level, "color": _color(a.type, a.color),
         })
     out = list(items.values())
-    for room in FURNISHED:
+    for room in home.furnished:
         wanted = []
         for i in new:
             if i["room"] == room.id:
-                if room.kind in ITEMS[i["type"]]["rooms"]:
+                if room.suits(ITEMS[i["type"]]):
                     wanted.append(i)
                 else:
                     failed.append(f"{room.name}: {ITEMS[i['type']]['name']} does not suit this room")
@@ -140,30 +140,41 @@ def _apply(answer, named: dict[str, dict]) -> tuple[list[dict], list[str]]:
     return out, failed
 
 
-def _take_steps(steps: list, items: list[dict], named: dict[str, dict], keep: list[dict], limit: int, save: int, city: str) -> tuple[list[dict], int]:
+def _upgrades(answer, named: dict[str, dict]) -> list[tuple[str, str]]:
+    """The AI's steps, then all other items of the rooms that should get better. The AI often stops early, and says that
+    it is everything."""
+    steps = [(s.item, s.to) for s in answer.steps]
+    dealt_with = {*(item for item, _ in steps), *answer.remove, *(c.item for c in answer.change)}
+    return steps + [
+        (name, answer.upgrade_to) for name, i in named.items()
+        if i["room"] in answer.upgrade_rooms and name not in dealt_with and LEVELS.index(i["level"]) < LEVELS.index(answer.upgrade_to)
+    ]
+
+
+def _take_steps(home: Home, steps: list[tuple[str, str]], items: list[dict], named: dict[str, dict], keep: list[dict], limit: int, save: int, city: str) -> tuple[list[dict], int]:
     """Makes steps in order until the flat costs no more than `limit`, or, for upgrades, those that still fit it.
     Returns the items, and how many upgrades did not fit."""
     items = {i["id"]: i for i in items}
     skipped = 0
-    for s in steps:
-        i = items.get(named[s.item]["id"]) if s.item in named else None
-        total = flat_price(list(items.values()), city)
+    for item, to in steps:
+        i = items.get(named[item]["id"]) if item in named else None
+        total = flat_price(home, list(items.values()), city)
         if not i or i in keep or (save and total <= limit):
             continue
-        extra = (0 if s.to == "remove" else item_price(i["type"], s.to, city)) - item_price(i["type"], i["level"], city)
+        extra = (0 if to == "remove" else item_price(i["type"], to, city)) - item_price(i["type"], i["level"], city)
         if save and extra >= 0:
             continue
         if total + extra > max(limit, total):
             skipped += 1
-        elif s.to == "remove":
+        elif to == "remove":
             del items[i["id"]]
         else:
-            items[i["id"]] = {**i, "level": s.to}
+            items[i["id"]] = {**i, "level": to}
     return list(items.values()), skipped
 
 
-def _broken_rules(items: list[dict]) -> Counter:
-    return Counter(f"{r.name}: {text}" for r in FURNISHED for text in check_room(r, [i for i in items if i["room"] == r.id], []))
+def _broken_rules(home: Home, items: list[dict]) -> Counter:
+    return Counter(f"{r.name}: {text}" for r in home.furnished for text in check_room(r, [i for i in items if i["room"] == r.id], []))
 
 
 # The small backup model failed the chat requests: it removed beds to save money.
@@ -171,13 +182,13 @@ _ask_ai = partial(ai_provider.generate, use_backup=False)
 
 
 def edit(
-    request: str, items: list[dict], finishes: dict, room: str, budget: int, city: str, generate=_ask_ai, report=no_report
+    home: Home, request: str, items: list[dict], finishes: dict, room: str, budget: int, city: str, generate=_ask_ai, report=no_report
 ) -> dict:
     """`report` is called at the start of each step, as in design_agent.design."""
     named = _names(items)
-    answer_format = _answer_format(list(named))
-    prompt = base = _prompt(request, named, finishes, room, budget, city)
-    before, broken_before = flat_price(items, city), _broken_rules(items)
+    answer_format = _answer_format(home, list(named))
+    prompt = base = _prompt(home, request, named, finishes, room, budget, city)
+    before, broken_before = flat_price(home, items, city), _broken_rules(home, items)
     keep = save = limit = with_steps = best = note = None
     for attempt in range(1, TRIES + 1):
         report("choosing" if attempt == 1 else "fixing")
@@ -194,12 +205,13 @@ def edit(
             limit = before - save if save else max(budget, before)  # a flat over budget may still be edited
 
         report("placing")
-        after, problems = _apply(answer, named)
-        after, skipped = _take_steps(answer.steps if with_steps else [], after, named, keep, limit, save, city)
+        after, problems = _apply(home, answer, named)
+        steps = [(s.item, s.to) for s in answer.steps] if save else _upgrades(answer, named) if with_steps else []
+        after, skipped = _take_steps(home, steps, after, named, keep, limit, save, city)
         report("checking")
-        problems += (_broken_rules(after) - broken_before).elements()  # not the ones that were there already
+        problems += (_broken_rules(home, after) - broken_before).elements()  # not the ones that were there already
         problems += [f"Changes the {ITEMS[i['type']]['name'].lower()}, which should stay" for i in keep if i not in after]
-        total = flat_price(after, city)
+        total = flat_price(home, after, city)
         if total > limit:
             problems.append(
                 f"Costs {inr(total)}, but should cost at most {inr(limit)}" if save
@@ -209,7 +221,7 @@ def edit(
             "ok": not problems,
             "problems": problems,
             "cannot": answer.cannot + ([f"Upgrades that do not fit the budget of {inr(budget)}: {skipped}."] if skipped else []),
-            "design": {"items": after, "finishes": {**finishes, **{f.room: {"wall": f.wall, "floor": f.floor} for f in answer.finishes}}},
+            "design": {"rooms": home.plan, "items": after, "finishes": {**finishes, **{f.room: {"wall": f.wall, "floor": f.floor} for f in answer.finishes}}},
             "reply": "This is what the budget allows." if skipped else answer.reply,  # the AI does not know what was skipped
         }
         # Fewest problems wins, then the one closest to the amount.

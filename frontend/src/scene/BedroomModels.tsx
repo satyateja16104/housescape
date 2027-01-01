@@ -27,6 +27,27 @@ function Bed({ w, pillows, level, color }: Look & { w: number; pillows: number }
   )
 }
 
+function Wardrobe({ w, doors, level, color }: Look & { w: number; doors: number }) {
+  const door = w / doors
+  return (
+    <>
+      <Box size={[w, 0.07, 0.54]} at={[0, 0, -0.02]} color="#3a332d" />
+      <Box size={[w, 2.13, 0.56]} at={[0, 0.07, -0.02]} kind="wood" color={color} r={0.006} />
+      {Array.from({ length: doors }, (_, i) => {
+        const x = -w / 2 + door * (i + 0.5)
+        return (
+          <group key={i}>
+            <Box size={[door - 0.012, 2.09, 0.02]} at={[x, 0.09, 0.27]} kind={level === 'premium' && i ? 'gloss' : level === 'comfort' ? 'plain' : 'wood'}
+              color={level === 'premium' && i ? '#cfd6d6' : level === 'comfort' ? '#efe8dc' : color} r={0.004} />
+            {level === 'comfort' && <Box size={[door - 0.16, 1.86, 0.008]} at={[x, 0.2, 0.281]} color="#e6decf" r={0.003} />}
+            <Box size={[0.014, level === 'basic' ? 0.16 : 0.5, 0.018]} at={[x + (i === doors - 1 ? -1 : 1) * (door / 2 - 0.07), 1, 0.288]} kind="metal" color={level === 'basic' ? '#8d8f90' : BRASS} />
+          </group>
+        )
+      })}
+    </>
+  )
+}
+
 export const bedroomModels = {
   doubleBed: (p: Look) => <Bed w={1.6} pillows={2} {...p} />,
   singleBed: (p: Look) => <Bed w={1} pillows={1} {...p} />,
@@ -47,26 +68,8 @@ export const bedroomModels = {
       </>
     )
   },
-  wardrobe: ({ level, color }: Look) => {
-    const n = level === 'premium' ? 2 : 3, w = 1.8 / n
-    return (
-      <>
-        <Box size={[1.8, 0.07, 0.54]} at={[0, 0, -0.02]} color="#3a332d" />
-        <Box size={[1.8, 2.13, 0.56]} at={[0, 0.07, -0.02]} kind="wood" color={color} r={0.006} />
-        {Array.from({ length: n }, (_, i) => {
-          const x = -0.9 + w * (i + 0.5)
-          return (
-            <group key={i}>
-              <Box size={[w - 0.012, 2.09, 0.02]} at={[x, 0.09, 0.27]} kind={level === 'premium' && i ? 'gloss' : level === 'comfort' ? 'plain' : 'wood'}
-                color={level === 'premium' && i ? '#cfd6d6' : level === 'comfort' ? '#efe8dc' : color} r={0.004} />
-              {level === 'comfort' && <Box size={[w - 0.16, 1.86, 0.008]} at={[x, 0.2, 0.281]} color="#e6decf" r={0.003} />}
-              <Box size={[0.014, level === 'basic' ? 0.16 : 0.5, 0.018]} at={[x + (i === n - 1 ? -1 : 1) * (w / 2 - 0.07), 1, 0.288]} kind="metal" color={level === 'basic' ? '#8d8f90' : BRASS} />
-            </group>
-          )
-        })}
-      </>
-    )
-  },
+  wardrobe: (p: Look) => <Wardrobe w={1.8} doors={p.level === 'premium' ? 2 : 3} {...p} />,
+  smallWardrobe: (p: Look) => <Wardrobe w={1.2} doors={2} {...p} />,
   desk: ({ level, color }: Look) => (
     <>
       <group position-z={-0.25}>

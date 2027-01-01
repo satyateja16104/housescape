@@ -1,5 +1,5 @@
 import { CATALOGUE, FLOORS, LEVELS } from '../data/catalogue'
-import { FURNISHED } from '../data/flat'
+import { isFurnished } from '../data/flat'
 import type { Design, Item } from '../store'
 import { itemPrice } from './cost'
 
@@ -22,7 +22,7 @@ export function findChanges(before: Design, after: Design, city: string): Change
     const parts = [a.level !== b.level && `${levelName(a)} → ${levelName(b)}`, a.color !== b.color && 'new colour'].filter(Boolean)
     return parts.length ? `${CATALOGUE[a.type].name}: ${parts.join(', ')}` : ''
   }
-  return FURNISHED.flatMap((room) => {
+  return after.rooms.filter(isFurnished).flatMap((room) => {
     const ids = [...new Set([...old.keys(), ...now.keys()])].filter((id) => (old.get(id) ?? now.get(id))!.room === room.id)
     const items = ids.map((id) => ({ id, room: room.name, text: describe(old.get(id), now.get(id)), cost: price(now.get(id)) - price(old.get(id)) }))
     const a = before.finishes[room.id], b = after.finishes[room.id]

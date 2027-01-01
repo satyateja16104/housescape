@@ -23,5 +23,10 @@
   {
     "name": "impossible budget", "budget": 150000, "city": "Delhi", "possible": false,
     "brief": "I want a sofa and a TV unit in the living room, a kitchen counter with a storage wall, and a wardrobe in both bedrooms."
+  },
+  {
+    "name": "another flat", "secondFlat": true, "budget": 900000, "city": "Hyderabad", "possible": true,
+    "brief": "A calm home for a couple who often have friends over. A sofa, a TV unit and a dining table, a kitchen counter with storage, a double bed and a wardrobe for us, and a single bed and a study desk in the second bedroom.",
+    "must": { "livingDining": ["sofa", "tvUnit", "diningSet"], "kitchen": ["kitchenCounter", "kitchenStorage"], "bedroom1": ["doubleBed", "wardrobe"], "bedroom2": ["singleBed", "desk"] }
   }
 ]

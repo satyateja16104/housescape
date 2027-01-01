@@ -2,6 +2,9 @@ import pytest
 from pydantic import BaseModel
 
 from app import ai_provider, design_agent, edit_agent
+from app.flat import SAMPLE
+
+PROPOSAL = design_agent._answer_format(SAMPLE.furnished)
 
 
 def test_missing_key_gives_a_clear_message(monkeypatch):
@@ -9,7 +12,7 @@ def test_missing_key_gives_a_clear_message(monkeypatch):
     monkeypatch.setenv("AI_FALLBACK_PROVIDER", "ollama")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     with pytest.raises(ai_provider.AIError, match="GEMINI_API_KEY"):
-        ai_provider.generate("s", "p", design_agent.Proposal)
+        ai_provider.generate("s", "p", PROPOSAL)
 
 
 @pytest.mark.parametrize("status, text, shown", [

@@ -8,12 +8,12 @@ from app.ai_provider import AIError
 from app.catalogue import flat_price, inr
 from app.design_checks import check_room
 from app.edit_agent import edit
-from app.flat import FURNISHED
+from app.flat import SAMPLE
 from run_test_briefs import run_all
 from tests.starter_design import STARTER
 
 CITY = "Hyderabad"
-COST = flat_price(STARTER["items"], CITY)
+COST = flat_price(SAMPLE, STARTER["items"], CITY)
 BEFORE = {i["id"]: i for i in STARTER["items"]}
 
 
@@ -24,7 +24,7 @@ class Outcome:
         self.ok, self.cannot, self.finishes = answer["ok"], answer["cannot"], answer["design"]["finishes"]
         self.items = answer["design"]["items"]
         after = {i["id"]: i for i in self.items}
-        self.cost = flat_price(self.items, CITY)
+        self.cost = flat_price(SAMPLE, self.items, CITY)
         self.gone = [(i["room"], i["type"]) for id_, i in BEFORE.items() if after.get(id_, {}).get("type") != i["type"]]
         self.new = [(i["room"], i["type"]) for i in self.items if BEFORE.get(i["id"], {}).get("type") != i["type"]]
         self.levels = [(i["room"], i["type"], i["level"]) for i in self.items if i["id"] in BEFORE and i["level"] != BEFORE[i["id"]]["level"]]
@@ -63,13 +63,13 @@ def run_edit(case: tuple) -> tuple[bool, str]:
     name, request, budget, checks = case
     start = time.time()
     try:
-        r = edit(request, STARTER["items"], STARTER["finishes"], "living", budget, CITY)
+        r = edit(SAMPLE, request, STARTER["items"], STARTER["finishes"], "living", budget, CITY)
     except AIError as e:
         return False, f"FAIL {name}: {e} ({time.time() - start:.0f} s)"
     o = Outcome(r)
     wrong = [text for text, passes in checks.items() if not passes(o)]
     wrong += [f"moved or recoloured the {t}" for t in o.disturbed]
-    wrong += [f"{room.name}: {text}" for room in FURNISHED for text in check_room(room, [i for i in o.items if i["room"] == room.id], [])]
+    wrong += [f"{room.name}: {text}" for room in SAMPLE.furnished for text in check_room(room, [i for i in o.items if i["room"] == room.id], [])]
     return not wrong, "\n     ".join([
         f"{'FAIL' if wrong else 'PASS'} {name}: {inr(COST)} to {inr(o.cost)}, {r['attempts']} tries, {time.time() - start:.0f} s",
         r["reply"],

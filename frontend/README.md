@@ -9,4 +9,4 @@ npm test
 npm run build
 ```
 
-Furniture prices are placeholders. See `../HANDOFF.md` for the code map and current state.
+Furniture prices and their sources are in `../shared/furniture-prices.json`. See `../HANDOFF.md` for the code map and current state.

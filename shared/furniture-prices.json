@@ -1,0 +1,144 @@
+{
+  "about": "What the prices of shared/catalogue.json consist of, in INR. A price is the sum of its parts. Shop products are close to the size of our item, at their regular price, not a temporary offer, with tax. Beds come with slats and a mattress, desks with a chair, curtains without a rod. Made-to-order work is the middle of a published rate times the size of its front. Read the pages again every few months and change `checked`.",
+  "checked": "2027-01-02",
+  "items": {
+    "sofa": {
+      "basic": [{"name": "IKEA GAMMALBYN sofa", "price": 29990, "url": "https://www.ikea.com/in/en/p/gammalbyn-3-seat-sofa-gunnared-dark-grey-00638774/"}],
+      "comfort": [{"name": "IKEA EKTORP sofa", "price": 40990, "url": "https://www.ikea.com/in/en/p/ektorp-3-seat-sofa-kilanda-dark-blue-s09509008/"}],
+      "premium": [{"name": "IKEA LANDSKRONA sofa", "price": 81990, "url": "https://www.ikea.com/in/en/p/landskrona-3-seat-sofa-gunnared-red-brown-s69640294/"}]
+    },
+    "armchair": {
+      "basic": [{"name": "IKEA HERRÅKRA armchair", "price": 9990, "url": "https://www.ikea.com/in/en/p/herrakra-armchair-skulsta-black-00535549/"}],
+      "comfort": [{"name": "IKEA EKENÄSET armchair", "price": 17990, "url": "https://www.ikea.com/in/en/p/ekenaeset-armchair-kilanda-light-beige-70533491/"}],
+      "premium": [{"name": "IKEA LANDSKRONA armchair", "price": 32490, "url": "https://www.ikea.com/in/en/p/landskrona-armchair-gunnared-light-green-metal-s49269723/"}]
+    },
+    "coffeeTable": {
+      "basic": [{"name": "IKEA LACK coffee table", "price": 2990, "url": "https://www.ikea.com/in/en/p/lack-coffee-table-black-brown-20352987/"}],
+      "comfort": [{"name": "IKEA NORRVÅGA coffee table", "price": 8990, "url": "https://www.ikea.com/in/en/p/norrvaga-coffee-table-brown-mango-wood-10608837/"}],
+      "premium": [{"name": "IKEA ÄSPERÖD coffee table", "price": 16990, "url": "https://www.ikea.com/in/en/p/aesperoed-coffee-table-black-glass-black-70537187/"}]
+    },
+    "sideTable": {
+      "basic": [{"name": "IKEA GLADOM tray table", "price": 1290, "url": "https://www.ikea.com/in/en/p/gladom-tray-table-black-00411997/"}],
+      "comfort": [{"name": "IKEA BURVIK side table", "price": 3490, "url": "https://www.ikea.com/in/en/p/burvik-side-table-white-20340391/"}],
+      "premium": [{"name": "IKEA TONSTAD side table", "price": 11990, "url": "https://www.ikea.com/in/en/p/tonstad-side-table-off-white-00528474/"}]
+    },
+    "tvUnit": {
+      "basic": [{"name": "IKEA VIHALS TV bench", "price": 9990, "url": "https://www.ikea.com/in/en/p/vihals-tv-bench-white-00483296/"}],
+      "comfort": [{"name": "IKEA HEMNES TV bench", "price": 24990, "url": "https://www.ikea.com/in/en/p/hemnes-tv-bench-white-stain-light-brown-30413527/"}],
+      "premium": [{"name": "IKEA BOASTAD TV bench", "price": 32990, "url": "https://www.ikea.com/in/en/p/boastad-tv-bench-black-oak-veneer-80507057/"}]
+    },
+    "bookshelf": {
+      "basic": [{"name": "IKEA BILLY bookcase", "price": 8990, "url": "https://www.ikea.com/in/en/p/billy-bookcase-white-00522047/"}],
+      "comfort": [{"name": "IKEA BILLY / OXBERG bookcase with doors", "price": 15990, "url": "https://www.ikea.com/in/en/p/billy-oxberg-bookcase-with-panel-glass-doors-white-s39528345/"}],
+      "premium": [{"name": "IKEA HEMNES glass-door cabinet", "price": 37990, "url": "https://www.ikea.com/in/en/p/hemnes-glass-door-cabinet-with-3-drawers-white-stain-light-brown-70413506/"}]
+    },
+    "rug": {
+      "basic": [{"name": "IKEA RIDSTIG rug", "price": 2990, "url": "https://www.ikea.com/in/en/p/ridstig-rug-flatwoven-off-white-green-40600967/"}],
+      "comfort": [{"name": "IKEA ELSYSTEM rug", "price": 5990, "url": "https://www.ikea.com/in/en/p/elsystem-rug-low-pile-multicolour-50597318/"}],
+      "premium": [{"name": "IKEA VOLLERSLEV rug", "price": 10990, "url": "https://www.ikea.com/in/en/p/vollerslev-rug-high-pile-white-90492569/"}]
+    },
+    "lamp": {
+      "basic": [{"name": "IKEA RÖDFLIK floor lamp", "price": 4490, "url": "https://www.ikea.com/in/en/p/roedflik-floor-reading-lamp-grey-green-60563577/"}],
+      "comfort": [{"name": "IKEA LAUTERS floor lamp", "price": 6990, "url": "https://www.ikea.com/in/en/p/lauters-floor-lamp-ash-white-20405047/"}],
+      "premium": [{"name": "IKEA PILSKOTT floor lamp", "price": 10990, "url": "https://www.ikea.com/in/en/p/pilskott-led-floor-lamp-smart-black-10478124/"}]
+    },
+    "plant": {
+      "basic": [{"name": "Ugaoo Areca palm, large", "price": 799, "url": "https://www.ugaoo.com/products/areca-palm-plant-big"}],
+      "comfort": [{"name": "Ugaoo Areca palm, XL", "price": 2100, "url": "https://www.ugaoo.com/products/areca-palm-plant-xl"}],
+      "premium": [{"name": "Ugaoo Bird of Paradise, XL", "price": 3000, "url": "https://www.ugaoo.com/products/bird-of-paradise-plant-xl"}]
+    },
+    "curtains": {
+      "basic": [{"name": "IKEA MERETE curtains, 1 pair", "price": 2490, "url": "https://www.ikea.com/in/en/p/merete-room-darkening-curtains-1-pair-white-with-eyelets-70172205/"}],
+      "comfort": [{"name": "IKEA VILBORG curtains, 1 pair", "price": 4990, "url": "https://www.ikea.com/in/en/p/vilborg-room-darkening-curtains-1-pair-beige-with-heading-tape-80297554/"}],
+      "premium": [{"name": "IKEA KORGMOTT curtains, 1 pair", "price": 6490, "url": "https://www.ikea.com/in/en/p/korgmott-block-out-curtains-1-pair-grey-green-with-heading-tape-50643792/"}]
+    },
+    "doubleBed": {
+      "basic": [
+        {"name": "IKEA SLATTUM bed", "price": 11990, "url": "https://www.ikea.com/in/en/p/slattum-upholstered-bed-frame-vissle-dark-grey-60571247/"},
+        {"name": "IKEA ÅBYGDA mattress", "price": 14990, "url": "https://www.ikea.com/in/en/p/abygda-foam-mattress-firm-white-30481470/"}
+      ],
+      "comfort": [
+        {"name": "IKEA TÄRNKULLEN bed", "price": 26990, "url": "https://www.ikea.com/in/en/p/taernkullen-upholstered-bed-frame-kelinge-beige-luroey-s49608129/"},
+        {"name": "IKEA VALEVÅG mattress", "price": 19990, "url": "https://www.ikea.com/in/en/p/valevag-pocket-sprung-mattress-firm-light-blue-20450681/"}
+      ],
+      "premium": [
+        {"name": "IKEA TUFJORD bed", "price": 42990, "url": "https://www.ikea.com/in/en/p/tufjord-upholstered-bed-frame-tallmyra-white-black-40573252/"},
+        {"name": "IKEA LURÖY slatted bed base", "price": 4000, "url": "https://www.ikea.com/in/en/p/luroey-slatted-bed-base-s99481359/"},
+        {"name": "IKEA VÅGSTRANDA mattress", "price": 24990, "url": "https://www.ikea.com/in/en/p/vagstranda-pocket-sprung-mattress-extra-firm-light-blue-20515734/"}
+      ]
+    },
+    "singleBed": {
+      "basic": [
+        {"name": "IKEA SLATTUM bed", "price": 6990, "url": "https://www.ikea.com/in/en/p/slattum-upholstered-bed-frame-vissle-dark-grey-60571252/"},
+        {"name": "IKEA ÅGOTNES mattress", "price": 4990, "url": "https://www.ikea.com/in/en/p/agotnes-foam-mattress-firm-light-blue-80480859/"}
+      ],
+      "comfort": [
+        {"name": "IKEA SONGESAND bed", "price": 11990, "url": "https://www.ikea.com/in/en/p/songesand-bed-frame-brown-20372551/"},
+        {"name": "IKEA LURÖY slatted bed base", "price": 2000, "url": "https://www.ikea.com/in/en/p/luroey-slatted-bed-base-80163173/"},
+        {"name": "IKEA VESTMARKA mattress", "price": 9990, "url": "https://www.ikea.com/in/en/p/vestmarka-sprung-mattress-firm-light-blue-70451273/"}
+      ],
+      "premium": [
+        {"name": "IKEA SLÄKT bed with headboard", "price": 17990, "url": "https://www.ikea.com/in/en/p/slaekt-bed-frame-incl-headboard-vissle-beige-s79612040/"},
+        {"name": "IKEA VESTMARKA mattress", "price": 9990, "url": "https://www.ikea.com/in/en/p/vestmarka-sprung-mattress-firm-light-blue-70451273/"}
+      ]
+    },
+    "bedsideTable": {
+      "basic": [{"name": "IKEA NODELAND bedside table", "price": 1490, "url": "https://www.ikea.com/in/en/p/nodeland-bedside-table-medium-brown-50417100/"}],
+      "comfort": [{"name": "IKEA SONGESAND bedside table", "price": 3990, "url": "https://www.ikea.com/in/en/p/songesand-bedside-table-brown-90367443/"}],
+      "premium": [{"name": "IKEA PLÖJKER bedside table", "price": 6990, "url": "https://www.ikea.com/in/en/p/ploejker-bedside-table-dark-grey-70613553/"}]
+    },
+    "wardrobe": {
+      "basic": [{"name": "Laminate, 43 sq ft of front at Rs 1,550, without GST", "price": 66100, "url": "https://www.studiomatrx.org/guides/wardrobe-cost-guide-india"}],
+      "comfort": [{"name": "Water-resistant board, soft-close, 43 sq ft of front at Rs 2,200, without GST", "price": 93800, "url": "https://www.studiomatrx.org/guides/wardrobe-cost-guide-india"}],
+      "premium": [{"name": "Premium finish, 43 sq ft of front at Rs 3,550, without GST", "price": 151300, "url": "https://www.studiomatrx.org/guides/wardrobe-cost-guide-india"}]
+    },
+    "smallWardrobe": {
+      "basic": [{"name": "Laminate, 28 sq ft of front at Rs 1,550, without GST", "price": 44000, "url": "https://www.studiomatrx.org/guides/wardrobe-cost-guide-india"}],
+      "comfort": [{"name": "Water-resistant board, soft-close, 28 sq ft of front at Rs 2,200, without GST", "price": 62500, "url": "https://www.studiomatrx.org/guides/wardrobe-cost-guide-india"}],
+      "premium": [{"name": "Premium finish, 28 sq ft of front at Rs 3,550, without GST", "price": 100900, "url": "https://www.studiomatrx.org/guides/wardrobe-cost-guide-india"}]
+    },
+    "desk": {
+      "basic": [
+        {"name": "IKEA LINNMON / ADILS table", "price": 3990, "url": "https://www.ikea.com/in/en/p/linnmon-adils-table-white-s09246408/"},
+        {"name": "IKEA SMÄLLEN chair", "price": 2490, "url": "https://www.ikea.com/in/en/p/smaellen-swivel-chair-black-10503468/"}
+      ],
+      "comfort": [
+        {"name": "IKEA MICKE desk", "price": 10990, "url": "https://www.ikea.com/in/en/p/micke-desk-white-80354276/"},
+        {"name": "IKEA FLINTAN chair", "price": 7990, "url": "https://www.ikea.com/in/en/p/flintan-office-chair-black-30489032/"}
+      ],
+      "premium": [
+        {"name": "IKEA MALM desk", "price": 15990, "url": "https://www.ikea.com/in/en/p/malm-desk-white-50361754/"},
+        {"name": "IKEA LÅNGFJÄLL chair", "price": 16490, "url": "https://www.ikea.com/in/en/p/langfjaell-conference-chair-with-armrests-gunnared-beige-white-s89252792/"}
+      ]
+    },
+    "diningSet": {
+      "basic": [{"name": "IKEA VIHALS table and 4 chairs", "price": 16790, "url": "https://www.ikea.com/in/en/p/vihals-vihals-table-and-4-chairs-green-green-white-s49599511/"}],
+      "comfort": [{"name": "IKEA HAUGA table and 4 chairs", "price": 28790, "url": "https://www.ikea.com/in/en/p/hauga-hauga-table-and-4-chairs-white-white-s59575114/"}],
+      "premium": [{"name": "IKEA SKÅLSTA table and 4 chairs", "price": 50790, "url": "https://www.ikea.com/in/en/p/skalsta-table-and-4-chairs-walnut-effect-x-shaped-black-grey-knaebaeck-dark-grey-profiled-metal-black-grey-s59612932/"}]
+    },
+    "kitchenCounter": {
+      "basic": [
+        {"name": "Laminate cabinets, 17 sq ft of front at Rs 1,650, without GST", "price": 28800, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"},
+        {"name": "Stone worktop, 12 sq ft at Rs 475", "price": 5500, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"}
+      ],
+      "comfort": [
+        {"name": "Acrylic cabinets, 17 sq ft of front at Rs 2,200, without GST", "price": 38400, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"},
+        {"name": "Stone worktop, 12 sq ft at Rs 475", "price": 5500, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"}
+      ],
+      "premium": [
+        {"name": "PU paint cabinets, 17 sq ft of front at Rs 3,200, without GST", "price": 55800, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"},
+        {"name": "Stone worktop, 12 sq ft at Rs 475", "price": 5500, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"}
+      ]
+    },
+    "kitchenStorage": {
+      "basic": [{"name": "Laminate cabinets, 27 sq ft of front at Rs 1,650, without GST", "price": 44800, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"}],
+      "comfort": [{"name": "Acrylic cabinets, 27 sq ft of front at Rs 2,200, without GST", "price": 59700, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"}],
+      "premium": [{"name": "PU paint cabinets, 27 sq ft of front at Rs 3,200, without GST", "price": 86800, "url": "https://heybuddy.chat/blog/modular-kitchen-cost-per-sq-ft"}]
+    },
+    "shoeCabinet": {
+      "basic": [{"name": "IKEA MACKAPÄR shoe cabinet", "price": 8990, "url": "https://www.ikea.com/in/en/p/mackapaer-shoe-cabinet-storage-white-80334759/"}],
+      "comfort": [{"name": "IKEA KLEPPSTAD shoe cabinet", "price": 9990, "url": "https://www.ikea.com/in/en/p/kleppstad-shoe-cabinet-storage-white-90508914/"}],
+      "premium": [{"name": "IKEA GULLABERG shoe cabinet", "price": 12990, "url": "https://www.ikea.com/in/en/p/gullaberg-shoe-cabinet-with-2-compartments-white-60587696/"}]
+    }
+  }
+}

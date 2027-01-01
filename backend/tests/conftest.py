@@ -8,7 +8,10 @@ from fastapi.testclient import TestClient
 from app import ai_provider  # noqa: F401  loads backend/.env
 from app.login import user_id
 from app.main import app
+from fixed_prices import use_fixed_prices
 from migrate import migrate
+
+use_fixed_prices()  # before the tests are read: some work out a cost at once
 
 
 @pytest.fixture(scope="session")

@@ -2,9 +2,13 @@ import pytest
 
 from app.catalogue import ITEMS
 from app.design_checks import check_room, corners, layout_issues
-from app.flat import LIVING, ROOMS
+from app.flat import SAMPLE, Room
 from app.placement_solver import place
+from second_flat import SECOND
 from wanted_items import want
+
+ROOMS = SAMPLE.rooms
+LIVING = ROOMS["living"]
 
 
 @pytest.mark.parametrize("types", [
@@ -35,8 +39,8 @@ def test_leaves_out_what_does_not_fit_and_keeps_must_haves():
 
 
 def test_leaves_out_small_items_before_the_main_furniture():
-    placed, no_room = place(ROOMS["dining"], want("bookshelf", "shoeCabinet", "lamp", "plant", "diningSet"), [])
-    assert no_room
+    placed, no_room = place(ROOMS["dining"], want("bookshelf", "bookshelf", "shoeCabinet", "shoeCabinet", "lamp", "plant", "diningSet"), [])
+    assert no_room and check_room(ROOMS["dining"], placed, []) == []
     assert "diningSet" in {i["type"] for i in placed}
 
 
@@ -61,6 +65,18 @@ def test_places_furniture_in_the_other_rooms(room_id, types):
         assert spot["bedsideTable"]["rot"] == bed["rot"]
 
 
+def test_a_small_wardrobe_fits_where_the_large_one_does_not():
+    """An ordinary bedroom of 10 x 10 feet, with two doors and a window."""
+    openings = [("N", 2.17, 3.07, "door", 0), ("E", 1.24, 2.14, "door", 0), ("W", 1.06, 2.24, "window", 0.9)]
+    room = Room("bedroom1", "bedroom", "Bedroom", 0, 0, 3.07, 3.05, [
+        {"side": side, "from": a, "to": b, "type": type_, "sill": sill, "head": 2.1} for side, a, b, type_, sill in openings
+    ], {})
+    large, small = ["doubleBed", "wardrobe"], ["doubleBed", "smallWardrobe"]
+    assert [i["type"] for i in place(room, want(*large), large)[1]] == ["wardrobe"]
+    placed, no_room = place(room, want(*small), small)
+    assert no_room == [] and check_room(room, placed, small) == []
+
+
 def test_leaves_out_items_larger_than_the_room():
     placed, no_room = place(ROOMS["bathroom2"], want("curtains", "sofa", "plant"), [])
     assert {"curtains", "sofa"} <= {i["type"] for i in no_room}
@@ -78,3 +94,15 @@ def test_keeps_the_rug_inside_every_room(room):
 def test_every_item_fits_in_a_room_of_each_kind_it_is_for(type_):
     for kind in ITEMS[type_]["rooms"]:
         assert any(place(r, want(type_), [type_])[1] == [] for r in ROOMS.values() if r.kind == kind)
+
+
+@pytest.mark.parametrize("room_id, types", [
+    ("livingDining", ["sofa", "tvUnit", "coffeeTable", "diningSet"]),
+    ("livingDining", ["sofa", "tvUnit", "diningSet", "curtains", "plant"]),
+    ("kitchen", ["kitchenCounter", "kitchenStorage"]),
+    ("bedroom1", ["doubleBed", "bedsideTable", "wardrobe", "curtains"]),
+    ("bedroom2", ["singleBed", "wardrobe", "desk", "rug"]),
+], ids=lambda v: v if isinstance(v, str) else "+".join(v))
+def test_places_furniture_in_another_flat(room_id, types):
+    placed, no_room = place(SECOND.rooms[room_id], want(*types), types)
+    assert no_room == [] and check_room(SECOND.rooms[room_id], placed, types) == []
