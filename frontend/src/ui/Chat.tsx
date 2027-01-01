@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { post } from '../lib/api'
 import { findChanges } from '../lib/changes'
 import { flatPrice, inr } from '../lib/cost'
+import { useDraft } from '../lib/draft'
+import { useJob } from '../lib/jobs'
 import { useStore, type Design } from '../store'
+import { JobError } from './JobError'
 import { NeedsLogin } from './Login'
 
 interface Answer { ok: boolean; design: Design; reply: string; problems: string[]; cannot: string[]; note: string | null }
@@ -43,22 +45,18 @@ function Proposal({ answer, base, onClose }: { answer: Answer; base: Design; onC
 }
 
 export function Chat() {
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('')
-  const [proposal, setProposal] = useState<{ answer: Answer; base: Design } | null>(null)
+  const [text, setText] = useDraft('change'), [message, setMessage] = useState('')
+  const [base, setBase] = useState<Design | null>(null) // the design that the request was about
+  const [answer, setAnswer] = useState<Answer | null>(null)
+  const { busy, error, run, retry } = useJob<Answer>('/api/edit')
 
-  const submit = async () => {
+  const show = async (job: Promise<Answer | null>) => { setMessage(''); setAnswer(null); setAnswer(await job) }
+  const submit = () => {
     const { design, budget, city, room } = useStore.getState()
-    setBusy(true); setError(''); setMessage(''); setProposal(null)
-    try {
-      const answer = await post<Answer>('/api/edit', { request: text.trim(), room, budget: Math.round(budget), city, ...design })
-      setProposal({ answer, base: design })
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    setBase(design)
+    return show(run({ request: text.trim(), room, budget: Math.round(budget), city, ...design }))
   }
-  const close = (done: string) => { setProposal(null); setMessage(done); if (done) setText('') }
+  const close = (done: string) => { setAnswer(null); setMessage(done); if (done) setText('') }
 
   return (
     <section>
@@ -71,9 +69,9 @@ export function Chat() {
         </NeedsLogin>
       </form>
       <div aria-live="polite">
-        {error && <p className="issue">{error}</p>}
+        <JobError error={error} onRetry={retry && (() => void show(retry()))} />
         {message && <p className="answer">{message}</p>}
-        {proposal && <Proposal {...proposal} onClose={close} />}
+        {answer && base && <Proposal answer={answer} base={base} onClose={close} />}
       </div>
       <p className="note">You see every change and its cost before anything happens. Each request is read on its own.</p>
     </section>

@@ -1,29 +1,30 @@
 import { useState } from 'react'
 import { FURNISHED } from '../data/flat'
-import { post } from '../lib/api'
+import { useDraft } from '../lib/draft'
+import { useJob } from '../lib/jobs'
 import { useStore, type Design } from '../store'
+import { JobError } from './JobError'
 import { NeedsLogin } from './Login'
 
-interface Answer { ok: boolean; design: Design; summaries: Record<string, string>; problems: string[]; left_out: string[]; note: string | null; needs: { not_available: string[] } }
+interface Answer { ok: boolean; design: Design; summaries: Record<string, string>; problems: string[]; left_out: string[]; note: string | null; needs: { not_available: string[] }; project: { id: string; name: string } | null; not_saved: string | null }
 
 export function Brief() {
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false)
-  const [answer, setAnswer] = useState<Answer | null>(null), [error, setError] = useState('')
+  const [text, setText] = useDraft('brief'), [answer, setAnswer] = useState<Answer | null>(null)
+  const { busy, error, run, retry } = useJob<Answer>('/api/design')
 
-  const submit = async () => {
-    const { budget, city, edit, select, set } = useStore.getState()
-    setBusy(true); setError(''); setAnswer(null)
-    try {
-      const a = await post<Answer>('/api/design', { brief: text.trim(), budget: Math.round(budget), city })
-      select(null)
-      edit(() => a.design) // one undo step brings the old flat back
-      set({ view: 'flat' })
-      setAnswer(a)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+  const show = async (job: Promise<Answer | null>) => {
+    setAnswer(null)
+    const a = await job
+    if (!a) return
+    const { edit, select, set } = useStore.getState()
+    select(null)
+    edit(() => a.design) // one undo step brings the old flat back
+    set({ view: 'flat', ...(a.project && { project: a.project }) })
+    setAnswer(a)
+  }
+  const submit = () => {
+    const { budget, city, project } = useStore.getState()
+    return show(run({ brief: text.trim(), budget: Math.round(budget), city, project_id: project?.id ?? null }))
   }
 
   return (
@@ -37,13 +38,15 @@ export function Brief() {
         </NeedsLogin>
       </form>
       <div aria-live="polite">
-        {busy && <p className="note">Usually under a minute. It can take several minutes when the backup AI on this computer has to help.</p>}
-        {error && <p className="issue">{error}</p>}
+        {busy && <p className="note">Usually under a minute. You can close the page: the finished design will be in My designs.</p>}
+        <JobError error={error} onRetry={retry && (() => void show(retry()))} />
         {answer && <>
           {/* the AI may praise a design that failed the checks */}
           {answer.ok && FURNISHED.map((r) => <p key={r.id} className="answer"><b>{r.name}.</b> {answer.summaries[r.id]}</p>)}
           {!answer.ok && <p className="issue">This design does not meet every rule: {answer.problems.join('. ')}.</p>}
           {answer.note && <p className="issue">{answer.note}</p>}
+          {answer.project && <p className="note">Saved in My designs: {answer.project.name}</p>}
+          {answer.not_saved && <p className="issue">Not saved. {answer.not_saved}</p>}
           {answer.left_out.length > 0 && <p className="note">No room for: {answer.left_out.join(', ')}.</p>}
           {answer.needs.not_available.length > 0 && <p className="note">Not in the catalogue: {answer.needs.not_available.join(', ')}.</p>}
         </>}

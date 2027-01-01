@@ -6,30 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import projects
-from app.login import user_id
 from app.main import app
 from starter_design import STARTER
 
 SAVED = {"design": STARTER, "budget": 800000, "city": "Pune", "label": "First"}
-
-
-@pytest.fixture
-def users(test_database, monkeypatch):
-    """Two users. ask(user, method, path, body) sends a request as one of them."""
-    monkeypatch.setenv("DATABASE_URL", test_database)
-    ids = [str(uuid4()), str(uuid4())]
-    with psycopg.connect(test_database, autocommit=True) as db:
-        db.execute("insert into auth.users (id) values (%s), (%s)", ids)
-        yield ids
-        db.execute("delete from auth.users where id = any(%s::uuid[])", [ids])  # and all they saved
-
-
-@pytest.fixture
-def ask(monkeypatch):
-    def send(user, method, path, body=None):
-        monkeypatch.setitem(app.dependency_overrides, user_id, lambda: user)
-        return TestClient(app).request(method, f"/api{path}", json=body)
-    return send
 
 
 def test_save_reopen_and_restore(users, ask):

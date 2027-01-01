@@ -7,7 +7,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
-from app import design_agent, login
+from app import jobs, login
 from app.main import app
 
 SUPABASE = "https://example.supabase.co"
@@ -24,7 +24,7 @@ def ask(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", SUPABASE)
     keys = SimpleNamespace(get_signing_key_from_jwt=lambda t: jwt.get_unverified_header(t) and KEY.public_key())
     monkeypatch.setattr(login, "_public_keys", lambda _: keys)
-    monkeypatch.setattr(design_agent, "design", lambda *_: {"ok": True})
+    monkeypatch.setattr(jobs, "_add", lambda user, *_: {"id": user})
 
     def post(sent=None):
         headers = {"Authorization": f"Bearer {sent}"} if sent else {}
@@ -33,7 +33,8 @@ def ask(monkeypatch):
 
 
 def test_lets_a_logged_in_user_in(ask):
-    assert ask(token()).status_code == 200
+    r = ask(token())
+    assert (r.status_code, r.json()) == (202, {"id": "user-1"})
 
 
 @pytest.mark.parametrize("sent", [

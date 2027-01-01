@@ -18,7 +18,7 @@ function SavedDesigns() {
   const [shown, setShown] = useState<string | null>(open?.id ?? null)
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('')
 
-  useEffect(() => { list().then(setProjects, (e: Error) => setError(e.message)) }, [])
+  useEffect(() => { list().then(setProjects, (e: Error) => setError(e.message)) }, [open]) // also after a brief was saved
 
   const run = async (action: () => Promise<string>) => {
     setBusy(true); setError(''); setMessage('')
@@ -34,13 +34,10 @@ function SavedDesigns() {
   const save = () => run(async () => {
     const { design, budget, city } = useStore.getState(), total = inr(flatPrice(design.items, city)), typed = text.trim()
     const version = { design, budget: Math.round(budget), city, label: open && typed ? `${typed}, ${total}` : total }
-    if (open) await post(`/api/projects/${open.id}/versions`, version)
-    else {
-      const project = await post<{ id: string; name: string }>('/api/projects', { ...version, name: typed })
-      set({ project }); setShown(project.id)
-    }
+    const project = await post<{ id: string; name: string }>(open ? `/api/projects/${open.id}/versions` : '/api/projects', open ? version : { ...version, name: typed })
+    set({ project }) // a new object, so the list is read again
+    setShown(project.id)
     setText('')
-    setProjects(await list())
     return 'Saved.'
   })
 

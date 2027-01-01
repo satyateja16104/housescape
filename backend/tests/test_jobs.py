@@ -1,0 +1,173 @@
+"""Briefs and chat edits as jobs, with the test project of Supabase and a scripted AI."""
+from concurrent.futures import ThreadPoolExecutor
+
+import psycopg
+import pytest
+
+from app import design_agent, edit_agent, jobs, projects, worker
+from app.ai_provider import AIError
+from app.database import connection
+from starter_design import STARTER
+
+BRIEF = {"brief": "A warm home for two people who love books and need a lot of room for them", "budget": 800000, "city": "Pune"}
+EDIT = {**STARTER, "request": "a cheaper sofa", "room": "living", "budget": 800000, "city": "Pune"}
+
+
+@pytest.fixture(autouse=True)
+def scripted_ai(monkeypatch):
+    """A scripted AI, and no waiting."""
+    monkeypatch.setattr(design_agent, "design", lambda *_: {"ok": True, "design": STARTER})
+    monkeypatch.setattr(edit_agent, "edit", lambda request, items, *_: {"ok": True, "reply": request, "items": len(items)})
+    monkeypatch.setattr(worker, "FINISH_PAUSE", 0)
+
+
+def fail(monkeypatch, error):
+    def broken(*_):
+        raise error
+    monkeypatch.setattr(design_agent, "design", broken)
+
+
+def add(ask, user, path="/design", body=BRIEF):
+    r = ask(user, "POST", path, body)
+    assert r.status_code == 202, r.json()
+    return r.json()["id"]
+
+
+def test_a_brief_is_saved_as_a_new_project(users, ask):
+    me, other = users
+    job = add(ask, me)
+    assert ask(me, "GET", f"/jobs/{job}").json() == {"status": "waiting", "result": None, "error": None}
+    assert worker.run_next() and not worker.run_next()
+    done = ask(me, "GET", f"/jobs/{job}").json()
+    assert done["status"] == "done" and done["result"]["design"] == STARTER
+    [project] = ask(me, "GET", "/projects").json()
+    assert done["result"]["project"] == {"id": project["id"], "name": "A warm home for two people who love books and…"}
+    assert project["versions"][0]["label"].endswith("₹7,38,000")
+    assert ask(other, "GET", f"/jobs/{job}").status_code == 404
+
+
+def test_a_brief_in_an_open_project_adds_a_version(users, ask, monkeypatch):
+    me, other = users
+    project = ask(me, "POST", "/projects", {"name": "Home", "design": STARTER, "budget": 1, "city": "", "label": "First"}).json()["id"]
+    assert ask(other, "POST", "/design", {**BRIEF, "project_id": project}).status_code == 404
+    add(ask, me, body={**BRIEF, "project_id": project})
+    worker.run_next()
+    assert len(ask(me, "GET", "/projects").json()[0]["versions"]) == 2
+    # a full project does not lose the design
+    monkeypatch.setattr(projects, "MAX_VERSIONS", 2)
+    job = add(ask, me, body={**BRIEF, "project_id": project})
+    worker.run_next()
+    result = ask(me, "GET", f"/jobs/{job}").json()["result"]
+    assert result["design"] == STARTER and result["project"] is None and "2 versions" in result["not_saved"]
+
+
+def test_a_chat_edit_is_not_saved(users, ask):
+    me, _ = users
+    job = add(ask, me, "/edit", EDIT)
+    worker.run_next()
+    assert ask(me, "GET", f"/jobs/{job}").json()["result"] == {"ok": True, "reply": "a cheaper sofa", "items": len(STARTER["items"])}
+    assert ask(me, "GET", "/projects").json() == []
+
+
+def test_a_failed_job_can_be_tried_again(users, ask, monkeypatch):
+    me, other = users
+    job = add(ask, me)
+    fail(monkeypatch, AIError("The AI service is busy right now."))
+    worker.run_next()
+    assert ask(me, "GET", f"/jobs/{job}").json() == {"status": "failed", "result": None, "error": "The AI service is busy right now."}
+    assert ask(other, "POST", f"/jobs/{job}/retry").status_code == 409
+    assert ask(me, "POST", f"/jobs/{job}/retry").status_code == 202
+    fail(monkeypatch, KeyError("a bug"))
+    worker.run_next()
+    assert ask(me, "GET", f"/jobs/{job}").json()["error"] == "Something went wrong. Try again."  # no details
+    monkeypatch.setattr(design_agent, "design", lambda *_: {"ok": True, "design": STARTER})
+    ask(me, "POST", f"/jobs/{job}/retry")
+    worker.run_next()
+    assert ask(me, "GET", f"/jobs/{job}").json()["status"] == "done"
+    assert ask(me, "POST", f"/jobs/{job}/retry").status_code == 409
+
+
+def test_daily_limit(users, ask, monkeypatch):
+    me, other = users
+    monkeypatch.setenv("AI_LIMIT_PER_USER", "2")
+    first = add(ask, me)
+    fail(monkeypatch, AIError("Busy"))
+    worker.run_next()  # failed, so it does not count
+    add(ask, me)
+    project = ask(me, "POST", "/projects", {"name": "Home", "design": STARTER, "budget": 1, "city": "", "label": "First"}).json()["id"]
+    add(ask, me, body={**BRIEF, "project_id": project})
+    ask(me, "DELETE", f"/projects/{project}")  # does not give the request back
+    r = ask(me, "POST", "/edit", EDIT)
+    assert r.status_code == 429 and "your 2 AI requests" in r.json()["detail"]
+    assert ask(me, "POST", f"/jobs/{first}/retry").status_code == 429
+    add(ask, other)
+    with connection() as db:  # others may use the test project too
+        everyone = db.execute(
+            "select count(*) as n from jobs where status <> 'failed' and created_at >= date_trunc('day', now(), 'Asia/Kolkata')"
+        ).fetchone()["n"]
+    monkeypatch.setenv("AI_LIMIT_TOTAL", str(everyone))
+    assert "All AI requests" in ask(other, "POST", "/design", BRIEF).json()["detail"]
+    with connection() as db:  # yesterday does not count
+        db.execute("update jobs set created_at = now() - interval '1 day' where user_id = %s", [me])
+    add(ask, me)
+
+
+def test_two_requests_at_once_cannot_share_the_last_place(users, monkeypatch):
+    me, _ = users
+    monkeypatch.setenv("AI_LIMIT_PER_USER", "1")
+
+    def one(_):
+        try:
+            return bool(jobs._add(me, "brief", BRIEF))
+        except Exception as e:
+            return e.status_code
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(one, range(4))) == [True, 429, 429, 429]
+
+
+def test_a_restart_puts_running_jobs_back(users, ask):
+    me, _ = users
+    lost, hopeless = add(ask, me), add(ask, me)
+    with connection() as db:
+        db.execute("update jobs set status = 'running', tries = 1 where id = %s", [lost])
+        db.execute("update jobs set status = 'running', tries = %s where id = %s", [worker.MAX_TRIES, hopeless])
+    worker.requeue()
+    assert [ask(me, "GET", f"/jobs/{j}").json()["status"] for j in (lost, hopeless)] == ["waiting", "failed"]
+
+
+def test_a_job_that_was_taken_over_is_not_finished_twice(users, ask, monkeypatch):
+    me, _ = users
+    job = add(ask, me)
+
+    def restarted_meanwhile(*_):
+        monkeypatch.setattr(design_agent, "design", lambda *_: {"ok": True, "design": STARTER})
+        worker.requeue()
+        assert worker.run_next()
+        return {"ok": False, "design": STARTER}
+    monkeypatch.setattr(design_agent, "design", restarted_meanwhile)
+    worker.run_next()
+    assert ask(me, "GET", f"/jobs/{job}").json()["result"]["ok"] is True
+    assert len(ask(me, "GET", "/projects").json()) == 1
+
+
+def test_waits_for_the_database_to_save_an_answer(users, ask, monkeypatch):
+    me, _ = users
+    job = add(ask, me)
+    write, calls = worker._write, []
+
+    def away_at_first(*args):
+        calls.append(1)
+        if len(calls) < 3:
+            raise psycopg.OperationalError("away")
+        write(*args)
+    monkeypatch.setattr(worker, "_write", away_at_first)
+    worker.run_next()
+    assert ask(me, "GET", f"/jobs/{job}").json()["status"] == "done"
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/design", {**BRIEF, "brief": ""}), ("/edit", {**EDIT, "room": "garage"}), ("/edit", {**EDIT, "request": ""}),
+    ("/edit", {**EDIT, "items": [{**STARTER["items"][0], "type": "piano"}]}),
+])
+def test_refuses_wrong_requests(ask, path, body):
+    assert ask("anyone", "POST", path, body).status_code == 422

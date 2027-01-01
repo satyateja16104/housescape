@@ -1,7 +1,7 @@
 import pytest
 from pydantic import BaseModel
 
-from app import ai_provider, design_agent
+from app import ai_provider, design_agent, edit_agent
 
 
 def test_missing_key_gives_a_clear_message(monkeypatch):
@@ -58,6 +58,12 @@ def test_does_not_use_the_backup_otherwise(monkeypatch):
     use_providers(monkeypatch, fail(400, "API_KEY_INVALID"), answer)  # a wrong key should be seen and fixed
     with pytest.raises(ai_provider.AIError, match="API key"):
         ai_provider.generate("s", "p", Answer)
+
+
+def test_chat_edits_do_not_use_the_backup(monkeypatch):
+    use_providers(monkeypatch, fail(503, "high demand"), answer)
+    with pytest.raises(ai_provider.AIError, match="busy"):
+        edit_agent._ask_ai("s", "p", Answer)
 
 
 def test_says_so_when_both_fail(monkeypatch):

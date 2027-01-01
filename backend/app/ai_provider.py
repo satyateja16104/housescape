@@ -97,14 +97,14 @@ def _ask(provider: str, model: str, system: str, prompt: str, schema: dict) -> s
     return PROVIDERS[provider](model, system, prompt, schema)
 
 
-def generate[T: BaseModel](system: str, prompt: str, schema: type[T]) -> T:
+def generate[T: BaseModel](system: str, prompt: str, schema: type[T], use_backup: bool = True) -> T:
     """Ask the chosen AI for an answer in the shape of `schema`."""
     question = (system, prompt, schema.model_json_schema())
     try:
         text = _ask(os.getenv("AI_PROVIDER") or "gemini", os.getenv("AI_MODEL") or "gemini-3.5-flash-lite", *question)
     except AIError as e:
         provider, model = os.getenv("AI_FALLBACK_PROVIDER"), os.getenv("AI_FALLBACK_MODEL")
-        if not (e.use_fallback and provider and model):
+        if not (use_backup and e.use_fallback and provider and model):
             raise
         log.warning("Using %s instead", model)
         try:

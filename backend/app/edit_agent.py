@@ -2,6 +2,7 @@
 Items that the AI does not change stay exactly where they are."""
 import json
 from collections import Counter
+from functools import partial
 from typing import Literal
 from uuid import uuid4
 
@@ -165,7 +166,11 @@ def _broken_rules(items: list[dict]) -> Counter:
     return Counter(f"{r.name}: {text}" for r in FURNISHED for text in check_room(r, [i for i in items if i["room"] == r.id], []))
 
 
-def edit(request: str, items: list[dict], finishes: dict, room: str, budget: int, city: str, generate=ai_provider.generate) -> dict:
+# The small backup model failed the chat requests: it removed beds to save money.
+_ask_ai = partial(ai_provider.generate, use_backup=False)
+
+
+def edit(request: str, items: list[dict], finishes: dict, room: str, budget: int, city: str, generate=_ask_ai) -> dict:
     named = _names(items)
     answer_format = _answer_format(list(named))
     prompt = base = _prompt(request, named, finishes, room, budget, city)
