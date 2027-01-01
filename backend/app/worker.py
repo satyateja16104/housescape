@@ -69,18 +69,26 @@ def run_next() -> bool:
     """Does the oldest waiting job. False if there is none."""
     with connection() as db:
         job = db.execute(
-            """update jobs set status = 'running', tries = tries + 1 where id = (
+            """update jobs set status = 'running', step = null, tries = tries + 1 where id = (
                  select id from jobs where status = 'waiting' order by created_at limit 1 for update skip locked)
                returning id, user_id, project_id, kind, request, tries"""
         ).fetchone()
     if not job:
         return False
+
+    def report(step: str) -> None:
+        try:
+            with connection() as db:
+                db.execute("update jobs set step = %s where id = %s and tries = %s", [step, job["id"], job["tries"]])
+        except psycopg.OperationalError:
+            log.warning("Could not save the progress of job %s", job["id"])  # only for show
+
     try:
         r = job["request"]
         if job["kind"] == "brief":
-            result = design_agent.design(r["brief"], r["budget"], r["city"])
+            result = design_agent.design(r["brief"], r["budget"], r["city"], report=report)
         else:
-            result = edit_agent.edit(r["request"], r["items"], r["finishes"], r["room"], r["budget"], r["city"])
+            result = edit_agent.edit(r["request"], r["items"], r["finishes"], r["room"], r["budget"], r["city"], report=report)
     except AIError as e:
         _finish(job, "failed", error=str(e))
     except Exception:
@@ -114,7 +122,7 @@ def _write(job: dict, status: str, result: dict | None, error: str | None) -> No
         if result and job["kind"] == "brief":
             result = result | _save(db, job, result["design"])
         db.execute(
-            "update jobs set status = %s, result = %s, error = %s, finished_at = now() where id = %s",
+            "update jobs set status = %s, step = null, result = %s, error = %s, finished_at = now() where id = %s",
             [status, result and Jsonb(result), error, job["id"]],
         )
 

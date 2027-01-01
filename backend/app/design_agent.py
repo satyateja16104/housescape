@@ -129,12 +129,18 @@ def _with_ids(room: Room, picks: list) -> list[dict]:
     return out
 
 
-def design(brief: str, budget: int, city: str, generate=ai_provider.generate) -> dict:
+def no_report(step: str) -> None:
+    """For callers that do not show the progress."""
+
+
+def design(brief: str, budget: int, city: str, generate=ai_provider.generate, report=no_report) -> dict:
+    """`report` is called at the start of each step: choosing, placing, checking, fixing."""
     prompt = base = _prompt(brief, budget, city)
     todo = FURNISHED  # the rooms to ask for; later only those that failed
     plans, placed, no_room = {}, {}, {}  # by room id
     needs = best = note = None
     for attempt in range(1, TRIES + 1):
+        report("choosing" if attempt == 1 else "fixing")
         try:
             answer = generate(SYSTEM, prompt, _answer_format(todo))
         except ai_provider.AIError as e:
@@ -148,9 +154,11 @@ def design(brief: str, budget: int, city: str, generate=ai_provider.generate) ->
             must = {id_: p.must_have for id_, p in plans.items()}
             avoid = {id_: [t for t in p.avoid if t not in p.must_have] for id_, p in plans.items()}
             least = flat_price([{"room": id_, "type": t, "level": "basic"} for id_, types in must.items() for t in types], city)
+        report("placing")
         for r in todo:
             placed[r.id], no_room[r.id] = place(r, _with_ids(r, plans[r.id].items[:MAX_ITEMS]), must[r.id])
 
+        report("checking")
         items = [i for r in FURNISHED for i in placed[r.id]]
         broken = {r.id: check_room(r, placed[r.id], must[r.id], avoid[r.id]) for r in FURNISHED}
         over = check_budget(items, budget, city)
