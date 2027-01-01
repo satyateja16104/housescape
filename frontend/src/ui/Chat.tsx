@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { findChanges } from '../lib/changes'
+import { findChanges, sameDesign } from '../lib/changes'
 import { flatPrice, inr } from '../lib/cost'
 import { useDraft } from '../lib/draft'
 import { useJob } from '../lib/jobs'
@@ -12,7 +12,7 @@ interface Answer { ok: boolean; design: Design; reply: string; problems: string[
 const signed = (n: number) => (n > 0 ? `+${inr(n)}` : n < 0 ? `−${inr(-n)}` : inr(0))
 
 function Proposal({ answer, base, onClose }: { answer: Answer; base: Design; onClose: (message: string) => void }) {
-  const city = useStore((s) => s.city), outdated = useStore((s) => s.design !== base)
+  const city = useStore((s) => s.city), outdated = useStore((s) => !sameDesign(s.design, base))
   const changes = findChanges(base, answer.design, city)
   const before = flatPrice(base.items, city), after = flatPrice(answer.design.items, city)
   const accept = () => {
@@ -46,17 +46,15 @@ function Proposal({ answer, base, onClose }: { answer: Answer; base: Design; onC
 
 export function Chat() {
   const [text, setText] = useDraft('change'), [message, setMessage] = useState('')
-  const [base, setBase] = useState<Design | null>(null) // the design that the request was about
-  const [answer, setAnswer] = useState<Answer | null>(null)
-  const { busy, error, run, retry } = useJob<Answer>('/api/edit')
+  const [proposal, setProposal] = useState<{ answer: Answer; base: Design } | null>(null) // base: the design that the request was about
+  const { busy, error, progress, run, retry, settle } = useJob<Answer>('edit', (answer, base) => setProposal({ answer, base }))
 
-  const show = async (job: Promise<Answer | null>) => { setMessage(''); setAnswer(null); setAnswer(await job) }
   const submit = () => {
     const { design, budget, city, room } = useStore.getState()
-    setBase(design)
-    return show(run({ request: text.trim(), room, budget: Math.round(budget), city, ...design }))
+    setMessage(''); setProposal(null)
+    return run({ request: text.trim(), room, budget: Math.round(budget), city, ...design }, design)
   }
-  const close = (done: string) => { setAnswer(null); setMessage(done); if (done) setText('') }
+  const close = (done: string) => { settle(); setProposal(null); setMessage(done); if (done) setText('') }
 
   return (
     <section>
@@ -69,9 +67,10 @@ export function Chat() {
         </NeedsLogin>
       </form>
       <div aria-live="polite">
-        <JobError error={error} onRetry={retry && (() => void show(retry()))} />
+        {busy && <p className="progress">{progress}</p>}
+        <JobError error={error} onRetry={retry} />
         {message && <p className="answer">{message}</p>}
-        {answer && base && <Proposal answer={answer} base={base} onClose={close} />}
+        {proposal && <Proposal {...proposal} onClose={close} />}
       </div>
       <p className="note">You see every change and its cost before anything happens. Each request is read on its own.</p>
     </section>

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, create_model
 
 from . import ai_provider
 from .catalogue import FLOORS, ITEMS, LEVELS, WALL_COLORS, flat_price, inr, item_price
-from .design_agent import TRIES, catalogue_and_rooms
+from .design_agent import TRIES, catalogue_and_rooms, no_report
 from .design_checks import check_room
 from .flat import FURNISHED, ROOMS
 from .placement_solver import place
@@ -170,13 +170,17 @@ def _broken_rules(items: list[dict]) -> Counter:
 _ask_ai = partial(ai_provider.generate, use_backup=False)
 
 
-def edit(request: str, items: list[dict], finishes: dict, room: str, budget: int, city: str, generate=_ask_ai) -> dict:
+def edit(
+    request: str, items: list[dict], finishes: dict, room: str, budget: int, city: str, generate=_ask_ai, report=no_report
+) -> dict:
+    """`report` is called at the start of each step, as in design_agent.design."""
     named = _names(items)
     answer_format = _answer_format(list(named))
     prompt = base = _prompt(request, named, finishes, room, budget, city)
     before, broken_before = flat_price(items, city), _broken_rules(items)
     keep = save = limit = with_steps = best = note = None
     for attempt in range(1, TRIES + 1):
+        report("choosing" if attempt == 1 else "fixing")
         try:
             answer = generate(SYSTEM, prompt, answer_format)
         except ai_provider.AIError as e:
@@ -189,8 +193,10 @@ def edit(request: str, items: list[dict], finishes: dict, room: str, budget: int
             with_steps = save > 0 or answer.goal == "upgrade many"  # otherwise the AI may upgrade things nobody asked for
             limit = before - save if save else max(budget, before)  # a flat over budget may still be edited
 
+        report("placing")
         after, problems = _apply(answer, named)
         after, skipped = _take_steps(answer.steps if with_steps else [], after, named, keep, limit, save, city)
+        report("checking")
         problems += (_broken_rules(after) - broken_before).elements()  # not the ones that were there already
         problems += [f"Changes the {ITEMS[i['type']]['name'].lower()}, which should stay" for i in keep if i not in after]
         total = flat_price(after, city)

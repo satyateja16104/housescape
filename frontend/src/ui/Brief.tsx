@@ -10,21 +10,18 @@ interface Answer { ok: boolean; design: Design; summaries: Record<string, string
 
 export function Brief() {
   const [text, setText] = useDraft('brief'), [answer, setAnswer] = useState<Answer | null>(null)
-  const { busy, error, run, retry } = useJob<Answer>('/api/design')
-
-  const show = async (job: Promise<Answer | null>) => {
-    setAnswer(null)
-    const a = await job
-    if (!a) return
+  const { busy, error, progress, run, retry } = useJob<Answer>('design', (a, _, settle) => {
+    settle() // it is on screen and saved, so a refresh must not apply it again
     const { edit, select, set } = useStore.getState()
     select(null)
     edit(() => a.design) // one undo step brings the old flat back
     set({ view: 'flat', ...(a.project && { project: a.project }) })
     setAnswer(a)
-  }
+  })
   const submit = () => {
-    const { budget, city, project } = useStore.getState()
-    return show(run({ brief: text.trim(), budget: Math.round(budget), city, project_id: project?.id ?? null }))
+    const { design, budget, city, project } = useStore.getState()
+    setAnswer(null)
+    return run({ brief: text.trim(), budget: Math.round(budget), city, project_id: project?.id ?? null }, design)
   }
 
   return (
@@ -38,8 +35,9 @@ export function Brief() {
         </NeedsLogin>
       </form>
       <div aria-live="polite">
+        {busy && <p className="progress">{progress}</p>}
         {busy && <p className="note">Usually under a minute. You can close the page: the finished design will be in My designs.</p>}
-        <JobError error={error} onRetry={retry && (() => void show(retry()))} />
+        <JobError error={error} onRetry={retry} />
         {answer && <>
           {/* the AI may praise a design that failed the checks */}
           {answer.ok && FURNISHED.map((r) => <p key={r.id} className="answer"><b>{r.name}.</b> {answer.summaries[r.id]}</p>)}

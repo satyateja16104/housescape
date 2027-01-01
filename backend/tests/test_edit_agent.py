@@ -108,6 +108,13 @@ def test_offers_the_nearest_edit_when_it_cannot_save_enough():
     assert not r["ok"] and by_id(r)["starter-0"]["level"] == "basic"
 
 
+def test_reports_each_step():
+    generate, _ = scripted(answer(change=[to("living-sofa-1", "premium")]), answer())
+    seen = []
+    edit_agent.edit("a request", ITEMS, STARTER["finishes"], "living", COST, "Pune", generate, seen.append)
+    assert seen == ["choosing", "placing", "checking", "fixing", "placing", "checking"]
+
+
 def test_an_edit_may_not_go_over_the_budget():
     r, calls = run(answer(change=[to("living-sofa-1", "premium")]), answer(change=[to("living-armchair-1", "premium")]), budget=COST + 20000)
     assert "₹35,000 over the budget" in calls[1]

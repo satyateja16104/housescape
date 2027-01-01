@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { forgetJobs } from '../lib/jobs'
 import { canLogIn, logIn, logOut, useLogin } from '../lib/login'
 import { useStore } from '../store'
 
@@ -6,7 +7,7 @@ import { useStore } from '../store'
 export function Login() {
   const email = useLogin((s) => s.email)
   if (!canLogIn) return null
-  const leave = () => { useStore.getState().set({ project: null }); void logOut() } // the next user has other projects
+  const leave = () => { useStore.getState().set({ project: null }); forgetJobs(); void logOut() } // the next user has other projects
   return email
     ? <button onClick={leave} title={`Logged in as ${email}`}>Log out</button>
     : <button onClick={() => void logIn()}>Log in with Google</button>

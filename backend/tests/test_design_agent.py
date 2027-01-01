@@ -82,6 +82,13 @@ def test_sends_back_only_the_rooms_that_failed_and_keeps_the_first_must_haves():
     assert [i["type"] for i in r["design"]["items"]] == ["sofa", "doubleBed"]
 
 
+def test_reports_each_step():
+    generate, _ = scripted(proposal(["sofa"], living="armchair basic"), proposal(rooms=["living"], living="sofa basic"))
+    steps = []
+    design_agent.design("a sofa", PAINT + 100000, "Pune", generate, steps.append)
+    assert steps == ["choosing", "placing", "checking", "fixing", "placing", "checking"]
+
+
 def test_sends_unwanted_items_back():
     generate, calls = scripted(
         proposal(["sofa"], ["rug"], living="sofa basic, rug basic"),

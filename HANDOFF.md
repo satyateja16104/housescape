@@ -25,7 +25,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 1. One room, catalogue, 3D editor, live cost | Built and working; open points below |
 | 2. Design agent and checks for that room | Done; part 4 of step 3 replaced its briefs with flat briefs |
 | 3. Whole flat and chat editing | Done: 5 of 5 flat briefs and 5 of 5 chat requests pass |
-| 4. Login, versions, sharing, background jobs | In progress: parts 1 to 3 of 6 built |
+| 4. Login, versions, sharing, background jobs | In progress: parts 1 to 4 of 6 built |
 | 5 and 6 | Not started |
 
 ### What works
@@ -39,8 +39,8 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - The design is saved in the browser (localStorage). With a login it can also be saved as a project with versions.
 
 ### Checked
-- 36 frontend tests and 173 backend tests pass; the production build passes.
-- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again. No console errors.
+- 36 frontend tests and 176 backend tests pass; the production build passes.
+- In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again; live steps, a refresh in the middle of a brief and of a chat edit, and a server that is killed in the middle of a brief. No console errors.
 
 ### Not checked, or open
 1. **Speed** on the Iris Xe, everything Premium, measured per frame on 28 December 2026: 17 ms for one room, 23 ms for the whole flat, 23 to 27 ms walking (the target of 30 fps allows 33 ms). Shadows are only worked out when the design changes; keep that.
@@ -58,7 +58,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `lib/cost.ts` | City factor, and totals per room and for the flat |
 | `lib/changes.ts` | What differs between two designs, in words and rupees |
 | `lib/api.ts` | Requests to the backend, with the login token |
-| `lib/jobs.ts`, `ui/JobError.tsx` | Start an AI request, follow it, try it again |
+| `lib/jobs.ts`, `ui/JobError.tsx` | Start an AI request, follow its steps, go on after a refresh, try it again |
 | `lib/draft.ts` | Typed text that survives leaving the page to log in |
 | `ui/Projects.tsx` | Save, open and delete projects and versions |
 | `lib/login.ts`, `ui/Login.tsx` | Google login through Supabase, and its buttons |
@@ -85,7 +85,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | `app/flat.py` | Rooms, doors, and the floor to keep clear in front of them |
 | `app/catalogue.py` | Items and prices |
 | `app/shared_files.py` | Path of the shared JSON |
-| `app/jobs.py` | Add, read and retry AI requests, and the daily limit |
+| `app/jobs.py` | Add, follow and retry AI requests, and the daily limit |
 | `app/worker.py` | Does the waiting jobs, in threads of the service |
 | `app/projects.py` | Projects and versions: list, save, open, delete |
 | `app/database.py` | The connections to the database |
@@ -149,7 +149,7 @@ One pull request per part:
 | 1 | Tables, login button, login check in the backend (AC-1) | You can log in with Google and out again. The backend refuses a missing, expired or forged token | Built |
 | 2 | Projects and saved versions (AC-2, AC-3) | Save, reopen on another browser, restore as one undo step. A test shows that one user cannot read or change another's project | Built |
 | 3 | Briefs and chat edits as background jobs, with a daily limit (JB-1, JB-4, AC-5) | A job finishes with the browser closed. A failed job can be tried again. The request over the limit is refused with a clear message | Built |
-| 4 | Live progress (JB-2, JB-3) | The steps show as they happen, and a refresh in the middle shows the current step and then the result | |
+| 4 | Live progress (JB-2, JB-3) | The steps show as they happen, and a refresh in the middle shows the current step and then the result | Built |
 | 5 | View-only link (AC-4) | A stranger can open the link without login, cannot edit, and loses nothing of their own design. The link stops working when it is turned off | |
 | 6 | Rerun everything, update these notes | All tests, briefs and chat requests pass | |
 
@@ -184,10 +184,17 @@ Users are in Supabase's own `auth.users`. Deleting a user deletes the rest. The 
 
 New packages: `psycopg[binary,pool]` and `PyJWT[crypto]` for the backend, `@supabase/supabase-js` for the frontend.
 
+Notes from part 4, 1 January 2027:
+- `GET /api/jobs/{id}/events` sends the job after every change. The server looks at the database every 0.7 seconds, so it does not matter which process does the job. Steps shorter than that are not seen: placing and checking take milliseconds on this laptop, but should show on the slow free host.
+- The server sends a sign of life every 5 seconds and the page connects again after 15 seconds of silence. This is needed: when the server was killed, the connection stayed open without a word and the page waited forever.
+- The page keeps trying for about a minute and a half, because the free host needs a minute to wake up.
+- The browser remembers the running request in localStorage (`housescape-job-...`) until its result is shown, or for a chat edit until it is accepted or rejected. Logging out forgets it.
+- A brief that finishes while the page is closed is put on screen at the next visit, as one undo step.
+- A project that was deleted in another browser is no longer kept open; it used to block every new brief.
+
 Notes from part 3, 30 December 2026:
-- `POST /api/design` and `POST /api/edit` answer at once with a job id. The page asks `GET /api/jobs/{id}` every 1.5 seconds; part 4 replaces that with live progress.
+- `POST /api/design` and `POST /api/edit` answer at once with a job id.
 - A finished brief is saved by the worker, in the open project or a new one named after the brief. If the project is full, the design is still shown and the page says that it is not saved.
-- After a refresh the page does not pick up a running request yet (part 4). A brief can be found in My designs; the answer to a chat edit is lost to the user.
 - The day starts at midnight in India. Failed jobs do not count, and deleting a project does not give requests back.
 - After a restart, running jobs go back in the queue, and fail after 3 tries. **Every backend with the same `DATABASE_URL` takes jobs from the same queue**: once the app is live, give the laptop another database.
 - Two workers run side by side. The limits are `AI_LIMIT_PER_USER` and `AI_LIMIT_TOTAL` in `backend/.env`.

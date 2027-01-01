@@ -18,7 +18,12 @@ function SavedDesigns() {
   const [shown, setShown] = useState<string | null>(open?.id ?? null)
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('')
 
-  useEffect(() => { list().then(setProjects, (e: Error) => setError(e.message)) }, [open]) // also after a brief was saved
+  useEffect(() => { // also after a brief was saved
+    list().then((found) => {
+      setProjects(found)
+      if (open && !found.some((p) => p.id === open.id)) useStore.getState().set({ project: null }) // deleted in another browser
+    }, (e: Error) => setError(e.message))
+  }, [open])
 
   const run = async (action: () => Promise<string>) => {
     setBusy(true); setError(''); setMessage('')

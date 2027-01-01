@@ -1,8 +1,12 @@
 """AI requests wait in the jobs table until worker.py takes them. The table is the daily limit too."""
+import asyncio
+import json
 import os
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import Field
 
@@ -12,6 +16,9 @@ from .design_format import Design, Money
 from .edit_agent import RoomId
 from .login import UserId
 from .projects import project_not_found
+
+LOOK_EVERY = 0.7  # seconds between looks at a job that someone follows
+SILENCE = 5  # seconds after which a sign of life is sent; the page connects again after 15 without one (api.ts)
 
 router = APIRouter(prefix="/api")
 
@@ -64,13 +71,34 @@ def ask_for_edit(r: EditRequest, user: UserId):
     return _add(user, "edit", r.model_dump())
 
 
-@router.get("/jobs/{job_id}")
-def read_job(job_id: UUID, user: UserId):
+def read_job(job_id: UUID, user: str) -> dict:
     with connection() as db:
-        job = db.execute("select status, result, error from jobs where id = %s and user_id = %s", [job_id, user]).fetchone()
+        job = db.execute("select status, step, result, error from jobs where id = %s and user_id = %s", [job_id, user]).fetchone()
     if not job:
         raise HTTPException(404, "This request was not found.")
     return job
+
+
+@router.get("/jobs/{job_id}/events")
+async def follow_job(job_id: UUID, user: UserId):
+    """Server-Sent Events: the job as it is now, then again after every change, until it is done or failed."""
+    job = await run_in_threadpool(read_job, job_id, user)
+
+    async def events():
+        now, quiet = job, 0.0
+        yield f"data: {json.dumps(now)}\n\n"
+        while now["status"] not in ("done", "failed"):
+            await asyncio.sleep(LOOK_EVERY)
+            before, now = now, await run_in_threadpool(read_job, job_id, user)
+            quiet += LOOK_EVERY
+            if now != before:
+                yield f"data: {json.dumps(now)}\n\n"
+                quiet = 0.0
+            elif quiet >= SILENCE:
+                yield ": still here\n\n"
+                quiet = 0.0
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.post("/jobs/{job_id}/retry", status_code=202)

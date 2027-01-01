@@ -5,6 +5,9 @@ import { itemPrice } from './cost'
 
 export interface Change { id: string; room: string; text: string; cost: number }
 
+/** Also true for a copy, such as the one kept over a refresh. */
+export const sameDesign = (a: Design, b: Design) => a === b || JSON.stringify(a) === JSON.stringify(b)
+
 const levelName = (item: Item) => LEVELS.find((l) => l.id === item.level)!.name
 const title = (item: Item) => `${CATALOGUE[item.type].name}, ${levelName(item)}`
 
