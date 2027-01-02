@@ -8,29 +8,39 @@ Does the code around the AI make the designs better? Measured on 2 January 2027 
 |---|---|---|
 | Designs that follow every rule | 0 of 17 | 33 of 34 |
 | Designs within the budget | 17 of 17 | 34 of 34 |
-| Must-have items that are there | 122 of 122 | 243 of 244 |
-| Impossible requests that are refused | 1 of 3 | 5 of 6 |
-| Time for a design, typical | 3 s | 5 to 6 s |
-| Time for a design, longest | 36 s | 72 s |
-| Price for a design on the paid plan | $0.0036 | $0.0038 to $0.0043 |
+| Must-have items that are there | 121 of 122 | 244 of 244 |
+| Impossible requests that are refused | 1 of 3 | 6 of 6 |
+| Time for a design, typical | 3 s | 11 to 13 s |
+| Time for a design, longest | 54 s | 66 s |
+| Price for a design on the paid plan | $0.0037 | $0.0037 to $0.0038 |
 
-The AI alone ran once and the app twice, each time with all 20 briefs. Counting everything that was asked, the app passed 17 of 20 briefs in the first run and 20 of 20 in the second; the AI alone passed 1 of 20.
+The AI alone ran once and the app twice, each time with all 20 briefs. Counting everything that was asked, the app passed 17 and 19 of 20 briefs; the AI alone passed 1 of 20. One brief got no answer from Google in the first run of the app. It counts as not passed there, and its repeat, which passed, is in the table.
 
-**The AI is good at choosing and bad at placing.** Alone, it picked every item that was asked for and stayed within the budget. But all 17 designs had furniture in front of a door or in the way to another room, and in 10 of them items overlapped.
+**The AI is good at choosing and bad at placing.** Alone, it stayed within the budget and left out one item of 122. But all 17 designs had furniture in front of a door or in the way to another room, and in 10 of them items overlapped.
 
 Chat requests, with the checks: 5 of 5 did what was asked.
 
 ## Failures of the app
 
-All three were in the first run. The same briefs passed in the second.
-
 | Brief | What went wrong | Cause |
 |---|---|---|
-| One bedroom | The sofa, a must-have, was left out. The app said so | A mistake in our code: curtains that nobody asked for keep their place, and the sofa has to go |
-| Just too little money | The app left out the kitchen storage that was asked for, and did not say so | The AI did not list it as a must-have, and the code only checks what is on that list |
-| Rs 18 lakh | The design cost Rs 7.3 lakh; more than 8 was expected | The AI chose the middle level for many items although there was money left |
+| Tight budget, 1 of 2 runs | The second bedroom stayed empty although there was money left | The AI chose nothing for it. The code does not check for empty rooms |
+| Rs 18 lakh, both runs | The design cost Rs 7.1 and 6.8 lakh; more than 8 was expected | The expectation is out of date: it is from before the real prices. All items asked for cost Rs 6.4 lakh at Premium |
+| Too much for the bedroom, 1 of 2 runs | No design | An error at Google |
 
-The second one matters most: the user is not told. The longest design, 72 s, is over the target of 60 s.
+The longest design is over the target of 60 s, because Google was slow to answer.
+
+## What the first evaluation changed
+
+The same 20 briefs ran twice before, earlier on the same day: 17 and 20 of 20 passed. Three mistakes came to light and were fixed before the results above:
+
+| Mistake | Fix | Before | After |
+|---|---|---|---|
+| The AI left a wish off its own list when money was short, so an item went missing without a word | A small request of its own reads the wishes and never sees the budget. It takes about 4 s | 4 of 20 lists lacked a wish | 0 of 20 |
+| Curtains that nobody asked for took the place of a sofa that was | The solver tries again without the curtains | Every time in that room | Never |
+| When a bed and a wardrobe did not both fit, the bed was sometimes dropped, although there is a smaller wardrobe | The larger must-have stays | 5 of 40 times | 0 of 40 |
+
+Asking for the wishes first, but in the same request, was tried too. Nothing was left out, but 11 of 20 lists had items that nobody asked for.
 
 ## How it was measured
 

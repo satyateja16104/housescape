@@ -1,7 +1,7 @@
 """Run the 20 test briefs against the real AI: python run_test_briefs.py
 With --alone, the AI also chooses the positions, in one try and without any help from code, to compare.
 Names of briefs after that only run those, for example: python run_test_briefs.py "tight budget"
-Uses 20 to 60 requests of the free quota, or 20 with --alone. What each brief should give is written by hand in
+Uses 40 to 80 requests of the free quota, or 20 with --alone. What each brief should give is written by hand in
 test_briefs.json, so an AI that misreads a brief fails here. The backup AI is not used: this measures one model."""
 import json
 import logging

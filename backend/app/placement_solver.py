@@ -140,9 +140,10 @@ def _path(m, a: Entry, b: Entry, room: Room, jog: bool) -> list[_Box]:
 
 
 def _worth(id_: str, type_: str, must: set[str]) -> int:
-    """Must-haves come first, then large furniture: a dining set is worth more than a plant and a lamp."""
+    """Must-haves come first, then large furniture: a dining set is worth more than a plant and a lamp.
+    Of two must-haves the larger one stays too: for a wardrobe there is a smaller kind, for a bed there is not."""
     w, d, _ = ITEMS[type_]["size"]
-    return 10_000_000 if id_ in must else 100_000 + round(200_000 * w * d)
+    return (10_000_000 if id_ in must else 100_000) + round(200_000 * w * d)
 
 
 def _build(room: Room, wanted: list[tuple[str, str]], must: set[str], curtains: dict | None, standing: list[dict], jog: bool):
@@ -351,11 +352,20 @@ def place(room: Room, wanted: list[dict], must_have: list[str], standing: list[d
     there = {i["type"] for i in standing}
     flat = {i["type"]: i for i in reversed(wanted) if ITEMS[i["type"]].get("flat") and i["type"] not in there}  # one of each
 
+    def solve(curtains: dict | None) -> list[dict]:
+        broken, placed = _solve(room, solid, must, curtains, standing, jog=False)
+        if len(room.entries) > 1 and len(placed) < len(standing) + len(solid):  # a less simple way through may leave more room
+            tries = [(broken, placed), _solve(room, solid, must, curtains, standing, jog=True)]
+            _, placed = min(tries, key=lambda t: (t[0], -sum(_worth(i["id"], i["type"], must) for i in t[1])))
+        return placed
+
     curtains = room.window_spot(ITEMS["curtains"]["size"]) if "curtains" in {*flat, *there} else None
-    broken, placed = _solve(room, solid, must, curtains, standing, jog=False)
-    if len(room.entries) > 1 and len(placed) < len(standing) + len(solid):  # a less simple way through may leave more room
-        tries = [(broken, placed), _solve(room, solid, must, curtains, standing, jog=True)]
-        _, placed = min(tries, key=lambda t: (t[0], -sum(_worth(i["id"], i["type"], must) for i in t[1])))
+    placed = solve(curtains)
+    asked = {i["id"] for i in solid} & must
+    if curtains and "curtains" in flat and "curtains" not in must_have and not asked <= {i["id"] for i in placed}:
+        without = solve(None)  # nobody asked for the curtains, so they may not take the place of a must-have
+        if len(asked & {i["id"] for i in without}) > len(asked & {i["id"] for i in placed}):
+            curtains, placed = None, without
 
     by_type = {i["type"]: i for i in reversed(placed)}
     if "rug" in flat and (rug := _rug(room, by_type)):

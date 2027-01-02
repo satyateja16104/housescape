@@ -44,7 +44,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - Interior work estimate for a saved design, at three price ranges.
 
 ### Checked
-- 71 frontend tests and 308 backend tests pass; the production build passes.
+- 71 frontend tests and 310 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again; live steps, a refresh in the middle of a brief and of a chat edit, and a server that is killed in the middle of a brief; a view-only link, opened, tried to change, and turned off. No console errors.
 
 ### Not checked, or open
@@ -281,7 +281,7 @@ Reading plans with AI, tried on 1 January 2027, one run per plan, compared with 
 Finished when a stranger can use the live link. From `REQUIREMENTS.md`: 20 test briefs, tests in GitHub Actions, hosting on Cloudflare Pages and Render, a README with the results, a demo video. Collected during step 4:
 
 - **Tests on GitHub:** `.github/workflows/tests.yml` runs the backend tests, and the frontend's lint, tests and build, on every push. It needs no secrets: its database is a plain Postgres 17 with the few things of Supabase that the tables use. A migration that needs more of Supabase has to add it there too. Results: the Actions tab of the repository.
-- **Evaluation:** done on 2 January 2027, results and failures in `EVALUATION.md`. Open from it: curtains that nobody asked for can push out a must-have sofa (`place` in `placement_solver.py`), and an item that the AI does not list as a must-have can go missing without a word.
+- **Evaluation:** done on 2 January 2027, results and failures in `EVALUATION.md`. The wishes are now read in a request of their own, without the budget (`_read_wishes` in `design_agent.py`): next to a budget that is too small, the AI left some out. Open from it: nothing checks for a room that stays empty, and `moreThan` of the Rs 18 lakh brief is from before the real prices.
 - **Accounts:** the user has to create the Cloudflare and Render accounts. Publishing the Google login needs a home page and a privacy policy page; the policy has to say that briefs and chat requests are stored, and that Google may use them.
 - **Addresses:** the live address goes into Supabase (Site URL and redirect URLs) and the Google client. The page and the backend are on different hosts then, so the frontend needs the backend's address and the backend has to allow the page (CORS). Today both are one address through Vite.
 - **Databases:** give the laptop its own database once the app is live, or both take jobs from one queue.
@@ -404,7 +404,7 @@ One pull request per part:
 
 Decisions:
 - Each item belongs to one room, with positions measured from that room's corner.
-- One AI request per design, not one per room. Rooms are solved separately; only failures go back to the AI.
+- One AI request per design, not one per room (since 2 January 2027 a second, small one reads the wishes first). Rooms are solved separately; only failures go back to the AI.
 - Chat: the AI returns a list of changes (add, remove, swap, level, colour), never positions. Untouched furniture stays where it is. Code checks "keep the sofa" and "1 lakh cheaper". An accepted change is one undo step.
 - Not in this step: moving furniture by chat, chat that remembers earlier messages, real prices, false ceiling.
 
@@ -461,7 +461,7 @@ Test briefs, one run each on 27 December 2026:
 
 How it works, and choices made:
 - OR-Tools 9.15 crashed on this PC with Visual C++ runtime 14.29. Updating the Microsoft Visual C++ Redistributable x64 to 14.52 fixed it. If it crashes on another Windows PC, check that first.
-- One request per try: needs and items come in the same answer. The must-haves from the first answer are locked, so the AI cannot drop one to pass.
+- The must-haves are read once and then locked, so the AI cannot drop one to pass.
 - The solver may leave items out, must-haves last. What had no room goes back to the AI.
 - If the must-haves cost too much even at Basic, the loop stops and says the least amount needed.
 - The city is not sent to the AI, only the prices for it. Requests use `store=False`.
