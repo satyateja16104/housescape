@@ -9,7 +9,7 @@ from app.catalogue import flat_price, inr
 from app.design_checks import check_room
 from app.edit_agent import edit
 from app.flat import SAMPLE
-from run_test_briefs import run_all
+from run_test_briefs import exit_code, run_all
 from tests.starter_design import STARTER
 
 CITY = "Hyderabad"
@@ -81,4 +81,4 @@ def run_edit(case: tuple) -> tuple[bool, str]:
 
 
 if __name__ == "__main__":
-    sys.exit(run_all(run_edit, CASES))
+    sys.exit(exit_code(run_all(run_edit, CASES)))

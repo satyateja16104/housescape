@@ -57,6 +57,8 @@ def _gemini(model: str, system: str, prompt: str, schema: dict, picture: Picture
             generation_config={"thinking_level": "low"},
             store=False,  # do not keep the user's text on the server
         )
+        if u := answer.usage:  # thinking is paid for as output
+            log.info("Tokens: %d in, %d out", u.total_input_tokens or 0, (u.total_output_tokens or 0) + (u.total_thought_tokens or 0))
         return answer.output_text or ""
     except Exception as e:
         log.warning("Gemini request failed: %s", e)
