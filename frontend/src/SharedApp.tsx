@@ -67,7 +67,7 @@ export default function SharedApp({ code }: { code: string }) {
           <h2>{shared.name}</h2>
           <p className="total">{inr(flatPrice(shared.design, shared.city))}</p>
           <p className="note">
-            Saved on {new Date(shared.saved_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.
+            Saved on {new Date(shared.saved_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.{' '}
             <PriceNote />
           </p>
           <p className="note">{own}</p>

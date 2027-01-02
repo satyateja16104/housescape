@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
+import { useWaking, wake } from './lib/api'
 import { useLogin } from './lib/login'
 import { useRoute, type Page } from './lib/route'
 import { SHARED_CODE } from './lib/share'
@@ -24,6 +25,13 @@ if (!SHARED_CODE) {
   const followLogin = ({ email }: { email?: string | null }) => showDemo(email === null)
   followLogin(useLogin.getState())
   useLogin.subscribe(followLogin) // before any page hears of it
+  void wake() // visitors look at the demo in the meantime
+}
+
+/** Not for visitors: the demo does not need the backend. */
+function WakingNote() {
+  const waiting = useWaking((s) => s.waking), loggedIn = useLogin((s) => Boolean(s.email))
+  return <div role="status">{waiting && loggedIn && <p className="waking">The server is waking up, because nobody was here for a while. This takes about a minute.</p>}</div>
 }
 
 /** Visitors get the demo as their home page. Everything else needs an account. */
@@ -43,7 +51,7 @@ export default function App() {
   useEffect(() => { if (!SHARED_CODE) document.title = TITLES[page] }, [page])
   return (
     <Suspense fallback={<p className="page" role="status">Opening the 3D view…</p>}>
-      {SHARED_CODE ? <SharedApp code={SHARED_CODE} /> : <><NavBar /><CurrentPage page={page} /></>}
+      {SHARED_CODE ? <SharedApp code={SHARED_CODE} /> : <><NavBar /><WakingNote /><CurrentPage page={page} /></>}
     </Suspense>
   )
 }
