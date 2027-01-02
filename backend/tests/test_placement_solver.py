@@ -48,6 +48,11 @@ def test_curtains_nobody_asked_for_make_way_for_a_must_have():
     assert "curtains" in {i["type"] for i in place(room, wanted, ["tvUnit", "curtains"])[0]}  # asked for, so they stay
 
 
+def test_the_time_limit_is_a_setting(monkeypatch):
+    monkeypatch.setenv("SOLVER_SECONDS", "0")
+    assert place(LIVING, want("sofa"), ["sofa"])[0] == []  # no time, no furniture
+
+
 def test_leaves_out_small_items_before_the_main_furniture():
     placed, no_room = place(ROOMS["dining"], want("bookshelf", "bookshelf", "shoeCabinet", "shoeCabinet", "lamp", "plant", "diningSet"), [])
     assert no_room and check_room(ROOMS["dining"], placed, []) == []

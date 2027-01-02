@@ -1,7 +1,10 @@
 """View-only links, through the API and the test project of Supabase."""
+from collections import deque
+
 import pytest
 from fastapi.testclient import TestClient
 
+from app import sharing
 from app.main import app
 from starter_design import STARTER
 
@@ -62,6 +65,14 @@ def test_a_deleted_project_has_no_link(users, ask, shared):
 @pytest.mark.parametrize("code", ["null", "None", "%00", "a" * 500, "' or true --"])
 def test_wrong_codes(test_database, monkeypatch, shared, code):
     assert open_link(code).status_code == 404
+
+
+def test_links_cannot_be_opened_without_end(monkeypatch, shared):
+    _, code = shared
+    monkeypatch.setattr(sharing, "_opened", deque(maxlen=2))
+    assert [open_link(c).status_code for c in (code, "a" * 22, code)] == [200, 404, 429]  # guesses count too
+    sharing._opened[0] -= 60
+    assert open_link(code).status_code == 200
 
 
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])

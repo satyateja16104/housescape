@@ -1,6 +1,9 @@
 """View-only links. Whoever has the code sees the latest saved version of one project, and nothing else."""
 import re
 import secrets
+import threading
+import time
+from collections import deque
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response
@@ -11,6 +14,18 @@ from .login import UserId
 from .projects import project_not_found
 
 router = APIRouter(prefix="/api")
+
+LINKS_PER_MINUTE = 120  # for all visitors together, because anyone can open links, also a program
+_opened: deque[float] = deque(maxlen=LINKS_PER_MINUTE)  # when the last ones were opened; new after a restart
+_one_at_a_time = threading.Lock()
+
+
+def _check_limit() -> None:
+    with _one_at_a_time:
+        now = time.monotonic()
+        if len(_opened) == _opened.maxlen and now - _opened[0] < 60:
+            raise HTTPException(429, "Too many people are opening designs right now. Try again in a minute.")
+        _opened.append(now)
 
 
 @router.put("/projects/{project_id}/share")
@@ -41,6 +56,7 @@ def open_link(code: str, response: Response):
     not_found = HTTPException(404, "This link does not work. It may have been turned off.")
     if not re.fullmatch(r"[\w-]{22}", code, re.ASCII):  # the shape of token_urlsafe(16)
         raise not_found
+    _check_limit()
     with connection() as db:
         shared = db.execute(
             """select p.name, v.design, v.city, v.created_at as saved_at from projects p join versions v on v.project_id = p.id

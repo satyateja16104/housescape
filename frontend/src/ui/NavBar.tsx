@@ -33,7 +33,7 @@ export function NavBar() {
         <PageLink to="/saved">Saved</PageLink>
         <PageLink to="/estimate">Estimate</PageLink>
       </nav>}
-      <div className="account"><Account /></div>
+      <div className="account"><PageLink to="/privacy">Privacy</PageLink><Account /></div>
     </header>
   )
 }

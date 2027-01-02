@@ -30,7 +30,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 | 4. Login, versions, sharing, background jobs | Done; checked with a real login and the real database |
 | Navbar, home, Saved and Estimate pages, login for everything | Done; see below |
 | 6. Floor-plan upload | Done: 6 of 6 parts, see below |
-| 5. Evaluation, deployment, demo video | Started: tests on GitHub and the evaluation are done; the rest is open |
+| 5. Evaluation, deployment, demo video | Started: tests on GitHub, the evaluation and the code for two addresses are done; the rest is open |
 
 ### What works
 - An invented 2BHK: living room, dining area, kitchen and two bedrooms, furnished. Two bathrooms are shown but not furnished.
@@ -44,7 +44,7 @@ A resume project for **full-stack roles with AI**. A user describes their home n
 - Interior work estimate for a saved design, at three price ranges.
 
 ### Checked
-- 71 frontend tests and 310 backend tests pass; the production build passes.
+- 75 frontend tests and 316 backend tests pass; the production build passes.
 - In the browser: armchair drag, undo, redo, walking, city change, over-budget message, level change, remove, add, start over; a brief for the whole flat; chat edits with accept, reject and undo; Google login, a brief and a chat edit while logged in, a refresh, and logout; saving, opening and deleting projects; a brief that finishes with the page closed, the daily limit, and trying again; live steps, a refresh in the middle of a brief and of a chat edit, and a server that is killed in the middle of a brief; a view-only link, opened, tried to change, and turned off. No console errors.
 
 ### Not checked, or open
@@ -163,7 +163,7 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 
 ## Pages, login and price estimate (built 1 January 2027)
 
-- Pages: `/` the demo for visitors and the home page for users, `/design` the 3D editor, `/saved`, `/estimate`. The host has to answer every address with `index.html`. View-only links (`/#view=`) still need no login.
+- Pages: `/` the demo for visitors and the home page for users, `/design` the 3D editor, `/saved`, `/estimate`, `/privacy` for everyone. The host has to answer every address with `index.html`. View-only links (`/#view=`) still need no login.
 - The demo starts from the sample home and stores nothing (`showDemo` in `store.ts`), so a user's own design in the same browser stays safe. Changes made in the demo are lost on a refresh or a login.
 - The home page starts the AI design itself (`startJob`); the editor picks the running job up.
 - Without a login, every other page shows one sign-in page. Google sends the user back to the page they wanted, so the redirect URLs in Supabase must end in `/**`, for the live address too.
@@ -282,11 +282,15 @@ Finished when a stranger can use the live link. From `REQUIREMENTS.md`: 20 test 
 
 - **Tests on GitHub:** `.github/workflows/tests.yml` runs the backend tests, and the frontend's lint, tests and build, on every push. It needs no secrets: its database is a plain Postgres 17 with the few things of Supabase that the tables use. A migration that needs more of Supabase has to add it there too. Results: the Actions tab of the repository.
 - **Evaluation:** done on 2 January 2027, results and failures in `EVALUATION.md`. The wishes are now read in a request of their own, without the budget (`_read_wishes` in `design_agent.py`): next to a budget that is too small, the AI left some out. Open from it: nothing checks for a room that stays empty, and `moreThan` of the Rs 18 lakh brief is from before the real prices.
-- **Accounts:** the user has to create the Cloudflare and Render accounts. Publishing the Google login needs a home page and a privacy policy page; the policy has to say that briefs and chat requests are stored, and that Google may use them.
-- **Addresses:** the live address goes into Supabase (Site URL and redirect URLs) and the Google client. The page and the backend are on different hosts then, so the frontend needs the backend's address and the backend has to allow the page (CORS). Today both are one address through Vite.
+- **Accounts:** the user has to create the Cloudflare and Render accounts. Publishing the Google login needs a home page and a privacy policy page.
+- **Privacy page:** `pages/PrivacyPage.tsx`, linked at the top of every page. **Change it, with its date, whenever the app stores or sends something new, or a host changes.** The contact address is `VITE_CONTACT_EMAIL`, so that it is not in the repository. Nobody can delete their own account yet: delete the user in Supabase (Authentication, Users), and everything else goes with it.
+- **Rules of the free Gemini plan**, read on 2 January 2027 (ai.google.dev/gemini-api/terms): only for people of 18 and older; not for users in the EEA, Switzerland or the UK; Google may use what is sent, and its reviewers may read it; do not send personal information. The privacy and sign-in pages say so. The paid plan lifts all but the age rule.
+- **Addresses:** the live address goes into Supabase (Site URL and redirect URLs) and the Google client. The page and the backend can have different addresses: `VITE_API_URL` for the build of the page, `PAGE_URLS` for the backend. Both stay empty on the laptop, where Vite makes them one address. Checked on 2 January 2027 in the browser with two addresses and the test database: a link, saving, sharing, deleting, and a real brief with live steps.
 - **Databases:** give the laptop its own database once the app is live, or both take jobs from one queue.
-- **Free hosts:** a daily request so that Supabase does not pause; text for the minute that Render needs to wake up; the solver's 3 s limit as a setting, tried on 0.1 CPU.
-- **Limits:** nothing limits how often a view-only link is opened.
+- **Waking up:** the page asks `/api/health` as soon as it opens, so Render wakes up while visitors look at the demo. Only that question is repeated; every other request waits for its answer and is sent once, so nothing is done twice (`lib/api.ts`). After 4 s people who are logged in read that the server is waking up.
+- **Solver on Render:** tried on this laptop with a tenth of one processor: a whole flat takes 6 to 10 s instead of 0.5, and no item is lost with the 3 s limit. The slowest solution came near it, so set `SOLVER_SECONDS=10` on Render; the solver stops earlier when it is done. Render's processor may be slower than this one: check it there.
+- **Links:** at most 120 view-only links a minute are opened, for all visitors together (`sharing.py`). Counting per visitor would need their address, which is easy to fake.
+- **Still to do for free hosts:** a daily request so that Supabase does not pause. Asking `/api/health` is enough, because the worker looks at the database when the backend starts.
 - **Still missing:** a README for the repository (`frontend/README.md` is the template's).
 
 ## Step 4, login, versions, sharing and background jobs (built)
@@ -345,7 +349,6 @@ Notes from part 5, 1 January 2027:
 - Turning a link off deletes the code. Turning it on again makes a new one.
 - The view-only page uses the same store as the app but saves nothing in the browser, so the visitor's own design is safe.
 - Room labels wait for the first drawn frame (`RoomLabel` in `scene/Room.tsx`). Made earlier, one went missing and switching the view broke. Only a page that starts with the whole flat shows this, in the production build too.
-- There is no limit on how often links are opened. Think about it before the app goes live (step 5).
 
 Notes from part 4, 1 January 2027:
 - `GET /api/jobs/{id}/events` sends the job after every change. The server looks at the database every 0.7 seconds, so it does not matter which process does the job. Steps shorter than that are not seen: placing and checking take milliseconds on this laptop, but should show on the slow free host.
@@ -377,7 +380,7 @@ Notes from part 2, 30 December 2026:
 | Supabase pauses a free project after 1 week with little use | The live demo would lose login and saving. Step 5 needs a small daily request to the database. The app must still open without it |
 | Supabase's direct database address is IPv6 only on the free plan | Use the "Session pooler" address |
 | Render's free service sleeps after 15 minutes and takes about a minute to wake | Show "waking up" in the login and AI parts; the 3D view does not wait |
-| Render's free service has 0.1 CPU and 512 MB, and can restart at any time | The backend used 135 MB, and placing a whole flat 0.7 s of CPU, so perhaps 7 s there. The solver's 3 s limit is wall time: make it a setting and check it in step 5 |
+| Render's free service has 0.1 CPU and 512 MB, and can restart at any time | The backend used 135 MB, and placing a whole flat 0.7 s of CPU, so perhaps 7 s there. The solver's 3 s limit is wall time: it is a setting now, see step 5 |
 
 Notes from part 1, 30 December 2026, checked with a real Google login:
 - `backend/migrate.py` runs the new files in `backend/migrations/`; `--test` does it for the test project. Never change a file that has run: add a new one.

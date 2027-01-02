@@ -1,4 +1,5 @@
 """Places furniture with OR-Tools CP-SAT. Whole millimetres; axes and turns as in the frontend."""
+import os
 import time
 
 from ortools.sat.python import cp_model
@@ -18,8 +19,7 @@ FRONT = {  # free depth in front
     "desk": 300, "diningSet": 300, "kitchenCounter": 700, "kitchenStorage": 700, "shoeCabinet": 500,
 }
 VIEW = 800  # width of the strip between sofa and TV that stays open
-SECONDS = 3.0  # for one solution
-SEARCH = 6.0  # no new solution is started after this many seconds
+SECONDS = 3.0  # for one solution, if SOLVER_SECONDS does not say otherwise; no new one is started after twice as long
 FAR = 100_000  # beyond any room, in mm
 
 
@@ -311,11 +311,11 @@ def _solve(room: Room, solid: list[dict], must: set[str], curtains: dict | None,
         room, [(i["id"], i["type"]) for i in solid], must, curtains, [i for i in standing if not ITEMS[i["type"]].get("flat")], jog
     )
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = SECONDS
+    solver.parameters.max_time_in_seconds = seconds = float(os.getenv("SOLVER_SECONDS") or SECONDS)
     solver.parameters.num_workers = 4
     already = {name for names in walkway_issues(room, standing) for name in names}
     best, start = None, time.monotonic()
-    while time.monotonic() - start < SEARCH:
+    while time.monotonic() - start < 2 * seconds:
         if solver.solve(m) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
         spots = {
