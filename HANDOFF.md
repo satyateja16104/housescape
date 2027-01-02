@@ -163,7 +163,7 @@ For Claude's browser pane, `Satya/.claude/launch.json` has `housescape` (port 51
 
 ## Pages, login and price estimate (built 1 January 2027)
 
-- Pages: `/` the demo for visitors and the home page for users, `/design` the 3D editor, `/saved`, `/estimate`. The host has to answer every address with `index.html`. View-only links (`/#view=`) still need no login.
+- Pages: `/` the demo for visitors and the home page for users, `/design` the 3D editor, `/saved`, `/estimate`, `/privacy` for everyone. The host has to answer every address with `index.html`. View-only links (`/#view=`) still need no login.
 - The demo starts from the sample home and stores nothing (`showDemo` in `store.ts`), so a user's own design in the same browser stays safe. Changes made in the demo are lost on a refresh or a login.
 - The home page starts the AI design itself (`startJob`); the editor picks the running job up.
 - Without a login, every other page shows one sign-in page. Google sends the user back to the page they wanted, so the redirect URLs in Supabase must end in `/**`, for the live address too.
@@ -282,7 +282,9 @@ Finished when a stranger can use the live link. From `REQUIREMENTS.md`: 20 test 
 
 - **Tests on GitHub:** `.github/workflows/tests.yml` runs the backend tests, and the frontend's lint, tests and build, on every push. It needs no secrets: its database is a plain Postgres 17 with the few things of Supabase that the tables use. A migration that needs more of Supabase has to add it there too. Results: the Actions tab of the repository.
 - **Evaluation:** done on 2 January 2027, results and failures in `EVALUATION.md`. The wishes are now read in a request of their own, without the budget (`_read_wishes` in `design_agent.py`): next to a budget that is too small, the AI left some out. Open from it: nothing checks for a room that stays empty, and `moreThan` of the Rs 18 lakh brief is from before the real prices.
-- **Accounts:** the user has to create the Cloudflare and Render accounts. Publishing the Google login needs a home page and a privacy policy page; the policy has to say that briefs and chat requests are stored, and that Google may use them.
+- **Accounts:** the user has to create the Cloudflare and Render accounts. Publishing the Google login needs a home page and a privacy policy page.
+- **Privacy page:** `pages/PrivacyPage.tsx`, linked at the top of every page. **Change it, with its date, whenever the app stores or sends something new, or a host changes.** The contact address is `VITE_CONTACT_EMAIL`, so that it is not in the repository. Nobody can delete their own account yet: delete the user in Supabase (Authentication, Users), and everything else goes with it.
+- **Rules of the free Gemini plan**, read on 2 January 2027 (ai.google.dev/gemini-api/terms): only for people of 18 and older; not for users in the EEA, Switzerland or the UK; Google may use what is sent, and its reviewers may read it; do not send personal information. The privacy and sign-in pages say so. The paid plan lifts all but the age rule.
 - **Addresses:** the live address goes into Supabase (Site URL and redirect URLs) and the Google client. The page and the backend can have different addresses: `VITE_API_URL` for the build of the page, `PAGE_URLS` for the backend. Both stay empty on the laptop, where Vite makes them one address. Checked on 2 January 2027 in the browser with two addresses and the test database: a link, saving, sharing, deleting, and a real brief with live steps.
 - **Databases:** give the laptop its own database once the app is live, or both take jobs from one queue.
 - **Waking up:** the page asks `/api/health` as soon as it opens, so Render wakes up while visitors look at the demo. Only that question is repeated; every other request waits for its answer and is sent once, so nothing is done twice (`lib/api.ts`). After 4 s people who are logged in read that the server is waking up.

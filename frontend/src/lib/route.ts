@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-const PAGES = ['/', '/design', '/saved', '/estimate', '/plan'] as const
+const PAGES = ['/', '/design', '/saved', '/estimate', '/plan', '/privacy'] as const
 export type Page = (typeof PAGES)[number]
 
 const current = (): Page => PAGES.find((p) => p === window.location.pathname) ?? '/'

@@ -6,6 +6,7 @@ import { SHARED_CODE } from './lib/share'
 import { EstimatePage } from './pages/EstimatePage'
 import { HomePage } from './pages/HomePage'
 import { PlanPage } from './pages/PlanPage'
+import { PrivacyPage } from './pages/PrivacyPage'
 import { SavedPage } from './pages/SavedPage'
 import { SignInPage } from './pages/SignInPage'
 import { showDemo } from './store'
@@ -18,7 +19,7 @@ const SharedApp = lazy(() => import('./SharedApp'))
 
 const TITLES: Record<Page, string> = {
   '/': 'Housescape', '/design': '3D design · Housescape', '/saved': 'Saved designs · Housescape', '/estimate': 'Price estimate · Housescape',
-  '/plan': 'Check your floor plan · Housescape',
+  '/plan': 'Check your floor plan · Housescape', '/privacy': 'Privacy · Housescape',
 }
 
 if (!SHARED_CODE) {
@@ -34,9 +35,10 @@ function WakingNote() {
   return <div role="status">{waiting && loggedIn && <p className="waking">The server is waking up, because nobody was here for a while. This takes about a minute.</p>}</div>
 }
 
-/** Visitors get the demo as their home page. Everything else needs an account. */
+/** Visitors get the demo as their home page. Everything else but the privacy page needs an account. */
 function CurrentPage({ page }: { page: Page }) {
   const email = useLogin((s) => s.email)
+  if (page === '/privacy') return <PrivacyPage />
   if (email === undefined) return <p className="page" role="status">One moment…</p>
   if (email === null) return page === '/' ? <DemoPage /> : <SignInPage />
   if (page === '/') return <HomePage />
