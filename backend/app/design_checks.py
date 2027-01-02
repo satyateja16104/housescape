@@ -86,6 +86,15 @@ def walkway_issues(room: Room, items: list[dict]) -> tuple[list[str], list[str]]
     )
 
 
+def missing_items(items: list[dict], must_have: list[str]) -> Counter:
+    """How many of each must-have type a room lacks."""
+    have = Counter(i["type"] for i in items)
+    missing = Counter(must_have) - have
+    for t, smaller in [(t, ITEMS[t]["smaller"]) for t in missing if "smaller" in ITEMS[t]]:  # a small wardrobe is one too
+        missing[t] -= max(0, have[smaller] - must_have.count(smaller))
+    return +missing  # without those that are down to 0
+
+
 def check_room(room: Room, items: list[dict], must_have: list[str], avoid: list[str] = ()) -> list[str]:
     """Every rule that the furniture of one room breaks, in plain words."""
     names = {i["id"]: ITEMS[i["type"]]["name"] for i in items}
@@ -94,12 +103,7 @@ def check_room(room: Room, items: list[dict], must_have: list[str], avoid: list[
     mm = round(WALKWAY * 1000)
     problems += [f"{names[id_]}: no {mm} mm walkway to its front" for id_ in unreachable]
     problems += [f"The way to the {name} is narrower than {mm} mm" for name in blocked]
-    have = Counter(i["type"] for i in items)
-    missing = Counter(must_have) - have
-    for t, smaller in [(t, ITEMS[t]["smaller"]) for t in missing if "smaller" in ITEMS[t]]:  # a small wardrobe is one too
-        missing[t] -= max(0, have[smaller] - must_have.count(smaller))
-    missing = +missing  # without those that are down to 0
-    problems += [f"Missing must-have: {ITEMS[t]['name']}" + (f" x{n}" if n > 1 else "") for t, n in missing.items()]
+    problems += [f"Missing must-have: {ITEMS[t]['name']}" + (f" x{n}" if n > 1 else "") for t, n in missing_items(items, must_have).items()]
     return problems + [f"Not wanted: {ITEMS[t]['name']}" for t in avoid if any(i["type"] == t for i in items)]
 
 

@@ -2,8 +2,9 @@ import pytest
 
 from app.catalogue import ITEMS
 from app.design_checks import check_room, corners, layout_issues
-from app.flat import SAMPLE, Room
+from app.flat import SAMPLE, Home, Room
 from app.placement_solver import place
+from plan_drawing import load
 from second_flat import SECOND
 from wanted_items import want
 
@@ -36,6 +37,15 @@ def test_leaves_out_what_does_not_fit_and_keeps_must_haves():
     assert no_room
     assert {"sofa", "tvUnit"} <= {i["type"] for i in placed}
     assert layout_issues(LIVING, placed) == {}
+
+
+def test_curtains_nobody_asked_for_make_way_for_a_must_have():
+    room = Home(load("one-bedroom")["rooms"]).rooms["living1"]
+    wanted = want("sofa", "tvUnit", "rug", "curtains")
+    placed, no_room = place(room, wanted, ["sofa", "tvUnit", "rug"])
+    assert [i["type"] for i in no_room] == ["curtains"]
+    assert check_room(room, placed, ["sofa", "tvUnit", "rug"]) == []
+    assert "curtains" in {i["type"] for i in place(room, wanted, ["tvUnit", "curtains"])[0]}  # asked for, so they stay
 
 
 def test_leaves_out_small_items_before_the_main_furniture():

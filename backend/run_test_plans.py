@@ -11,7 +11,7 @@ from PIL import Image
 from app.ai_provider import AIError
 from app.plan_builder import build_plan
 from app.plan_reader import PlanReading, read_plan
-from run_test_briefs import run_all
+from run_test_briefs import exit_code, run_all
 from tests import plan_drawing
 from tests.plan_scoring import score
 
@@ -38,4 +38,4 @@ def run_plan(name: str, saved: bool) -> tuple[bool, str]:
 
 if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if not a.startswith("--")] or plan_drawing.NAMES
-    sys.exit(run_all(lambda name: run_plan(name, "--saved" in sys.argv), names))
+    sys.exit(exit_code(run_all(lambda name: run_plan(name, "--saved" in sys.argv), names)))
